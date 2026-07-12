@@ -170,5 +170,7 @@ app.use((req, res, next) => {
     logger.error("Unhandled Promise Rejection", {
       reason: String(reason),
     });
+    console.error("FATAL ERROR: Unhandled Promise Rejection:", reason);
+    process.exit(1);
   });
 })();
