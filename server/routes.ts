@@ -218,36 +218,83 @@ export async function registerRoutes(
 
   // Maintenance Middleware
   app.use(async (req, res, next) => {
-    // Use cache for maintenance check to avoid DB hit on every request
-    let isMaintenance = cache.get<boolean>("maintenance:status");
-    if (isMaintenance === null) {
-      const maintenance = await storage.getSetting("maintenance");
-      isMaintenance = maintenance === "true";
-      cache.set("maintenance:status", isMaintenance, CacheTTL.SETTINGS);
-    }
-
-    const isAdmin = req.isAuthenticated() && (req.user as any)?.role === "ADMIN" && (!(req.user as any)?.adminSecret || req.session.is2FAVerified);
-
-    const isApiRoute = req.path.startsWith("/api/");
-    const isExemptApi = req.path.startsWith("/api/login")
-      || req.path.startsWith("/api/user")
-      || req.path.startsWith("/api/settings/servers")
-      || req.path.startsWith("/api/health")
-      || req.path.startsWith("/api/csrf");
-
-    if (isMaintenance && !isAdmin) {
-      // Block protected API calls
-      if (isApiRoute && !isExemptApi) {
-        return res.status(503).json({ message: "Đang bảo trì" });
+    try {
+      // Use cache for maintenance check to avoid DB hit on every request
+      let isMaintenance = cache.get<boolean>("maintenance:status");
+      if (isMaintenance === null) {
+        const maintenance = await storage.getSetting("maintenance");
+        isMaintenance = maintenance === "true";
+        cache.set("maintenance:status", isMaintenance, CacheTTL.SETTINGS);
       }
-      // Show maintenance HTML only for root / (SPA handles /login via index.html)
-      if (!isApiRoute && (req.path === "/" || req.path === "/wiki")) {
-        const serversRaw = await storage.getSetting("servers");
-        const servers: { id: string; name: string; url: string }[] = serversRaw ? JSON.parse(serversRaw) : [];
-        // Sanitize server URLs to prevent XSS
-        const serverRows = servers.map(s => {
-          const safeName = sanitizeString(s.name, 100);
-          const safeUrl = sanitizeString(s.url, 500);
+
+      const isAdmin = req.isAuthenticated() && (req.user as any)?.role === "ADMIN" && (!(req.user as any)?.adminSecret || req.session.is2FAVerified);
+
+      const isApiRoute = req.path.startsWith("/api/");
+      const isExemptApi = req.path.startsWith("/api/login")
+        || req.path.startsWith("/api/user")
+        || req.path.startsWith("/api/settings/servers")
+        || req.path.startsWith("/api/health")
+        || req.path.startsWith("/api/csrf");
+
+      if (isMaintenance && !isAdmin) {
+        // Block protected API calls
+        if (isApiRoute && !isExemptApi) {
+          return res.status(503).json({ message: "Đang bảo trì" });
+        }
+        // Show maintenance HTML only for root / (SPA handles /login via index.html)
+        if (!isApiRoute && (req.path === "/" || req.path === "/wiki")) {
+          const serversRaw = await storage.getSetting("servers");
+          const servers: { id: string; name: string; url: string }[] = serversRaw ? JSON.parse(serversRaw) : [];
+          // Sanitize server URLs to prevent XSS
+          const serverRows = servers.map(s => {
+            const safeName = sanitizeString(s.name, 100);
+            const safeUrl = sanitizeString(s.url, 500);
+            return `<li><a href="${safeUrl}" target="_blank">${safeName}</a></li>`;
+          }).join("");
+
+          return res.status(503).send(`
+            <!DOCTYPE html>
+            <html lang="vi">
+            <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>Hệ thống đang bảo trì</title>
+              <style>
+                body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f3f4f6; text-align: center; padding: 20px; }
+                h1 { color: #dc2626; margin-bottom: 10px; }
+                p { color: #4b5563; max-width: 600px; line-height: 1.5; }
+                .servers { margin-top: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); width: 100%; max-width: 400px; text-align: left; }
+                .servers h2 { margin-top: 0; font-size: 1.25rem; color: #111827; margin-bottom: 15px; }
+                .servers ul { list-style-type: none; padding: 0; margin: 0; }
+                .servers li { margin-bottom: 10px; }
+                .servers a { display: block; padding: 10px 15px; background-color: #eff6ff; color: #2563eb; text-decoration: none; border-radius: 6px; font-weight: 500; transition: background-color 0.2s; }
+                .servers a:hover { background-color: #dbeafe; }
+                .login-btn { margin-top: 30px; display: inline-block; padding: 10px 20px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 6px; font-weight: 500; transition: background-color 0.2s; }
+                .login-btn:hover { background-color: #4338ca; }
+              </style>
+            </head>
+            <body>
+              <h1>Hệ thống đang bảo trì</h1>
+              <p>Website đang được nâng cấp để mang lại trải nghiệm tốt hơn. Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
+              ${servers.length > 0 ? `
+              <div class="servers">
+                <h2>Máy chủ dự phòng</h2>
+                <ul>
+                  ${serverRows}
+                </ul>
+              </div>
+              ` : ''}
+              <a href="/login" class="login-btn">Đăng nhập Admin</a>
+            </body>
+            </html>
+          `);
+        }
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
           return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="sv"><span>${safeName}</span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`;
         }).join("");
         return res.send(`<!DOCTYPE html>

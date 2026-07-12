@@ -20,13 +20,17 @@ const app = express();
 
 // ─── Global IP Ban Check ──────────────────────────────────────
 app.use(async (req, res, next) => {
-  const forwarded = req.headers["x-forwarded-for"];
-  const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : (req.ip || req.socket.remoteAddress || "unknown");
-  
-  if (await storage.isIpBanned(ip)) {
-    return res.status(403).send("<h1>Access Denied</h1><p>IP của bạn đã bị cấm vĩnh viễn khỏi hệ thống.</p>");
+  try {
+    const forwarded = req.headers["x-forwarded-for"];
+    const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : (req.ip || req.socket.remoteAddress || "unknown");
+    
+    if (await storage.isIpBanned(ip)) {
+      return res.status(403).send("<h1>Access Denied</h1><p>IP của bạn đã bị cấm vĩnh viễn khỏi hệ thống.</p>");
+    }
+    next();
+  } catch (err) {
+    next(err);
   }
-  next();
 });
 const httpServer = createServer(app);
 
