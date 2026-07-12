@@ -295,17 +295,7 @@ export async function registerRoutes(
       next(err);
     }
   });
-          return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="sv"><span>${safeName}</span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`;
-        }).join("");
-        return res.send(`<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Bảo Trì | PvZ Fusion Hub</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet"/>
-<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#0d2b1a 0%,#071410 40%,#050d0a 100%);display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif;color:#fff}.wrap{text-align:center;padding:2rem 1.5rem;max-width:520px;width:100%}.ic{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,#0f3d28,#071a10);border:1.5px solid rgba(34,197,94,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 2rem;box-shadow:0 0 40px rgba(34,197,94,.15)}.ic svg{color:#22c55e}h1{font-size:2rem;font-weight:900;margin-bottom:.75rem;line-height:1.2}h1 span{color:#22c55e}.sub{font-size:.9rem;color:rgba(255,255,255,.5);margin-bottom:2rem;line-height:1.6}.btn{display:inline-flex;align-items:center;gap:.5rem;background:transparent;border:1.5px solid rgba(255,255,255,.2);color:#fff;padding:.65rem 1.5rem;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;text-decoration:none;transition:all .2s;margin-bottom:2.5rem}.btn:hover{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.05)}.box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:1.25rem;text-align:left}.lbl{font-size:.7rem;font-weight:700;letter-spacing:.12em;color:#22c55e;text-transform:uppercase;margin-bottom:.875rem}.sv{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.75rem 1rem;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;margin-bottom:.5rem;transition:all .2s}.sv:last-child{margin-bottom:0}.sv:hover{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3)}.sv svg{opacity:.5}.sv:hover svg{opacity:1;color:#22c55e}.admin-hint{margin-top:1.5rem;font-size:.75rem;color:rgba(255,255,255,.25)}.admin-hint a{color:rgba(34,197,94,.6);text-decoration:none}.admin-hint a:hover{color:#22c55e}</style></head>
-<body><div class="wrap"><div class="ic"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div><h1>Web đang <span>bảo trì</span></h1><p class="sub">Hãy quay lại sau hoặc thử các server khác bên dưới.</p>${servers.length > 0 ? `<div class="box"><div class="lbl">Server Khác</div>${serverRows}</div>` : ""}<p class="admin-hint">Người dùng thường? Hãy quay lại sau.</p></div></body></html>`);
-      }
-    }
-    next();
-  });
+
 
   // ─── Search API (optimized: DB-level query) ───────────────
   app.get("/api/search", async (req, res) => {
