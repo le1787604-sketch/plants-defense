@@ -28,11 +28,10 @@ function getClientIp(req: any): string {
 }
 
 export function setupAuth(app: Express) {
-  const sessionSecret = process.env.SESSION_SECRET || "pvz_fusion_secret_change_me_in_production";
-
-  if (process.env.NODE_ENV === "production" && sessionSecret.includes("change_me")) {
-    logger.error("CRITICAL: SESSION_SECRET is not set! Using default is insecure.");
-    throw new Error("CRITICAL: SESSION_SECRET must be set in production environments.");
+  let sessionSecret = process.env.SESSION_SECRET;
+  if (!sessionSecret || sessionSecret.includes("change_me")) {
+    logger.error("CRITICAL: SESSION_SECRET is not set! Generating a random temporary secret. Users will be logged out on server restart.");
+    sessionSecret = require("crypto").randomBytes(32).toString("hex");
   }
 
   const sessionSettings: session.SessionOptions = {
