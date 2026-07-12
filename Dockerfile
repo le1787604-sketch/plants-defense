@@ -7,7 +7,7 @@ WORKDIR /app
 
 # Copy package files trước để tận dụng Docker layer cache
 COPY package*.json ./
-RUN npm ci --production=false
+RUN npm install
 
 # Copy toàn bộ source
 COPY . .
