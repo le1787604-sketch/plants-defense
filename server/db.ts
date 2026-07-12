@@ -8,9 +8,9 @@ export const pool = new Pool({
   ssl: process.env.DATABASE_URL
     ? { rejectUnauthorized: false }
     : undefined,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  max: 25,
+  idleTimeoutMillis: 20000,
+  connectionTimeoutMillis: 8000,
 });
 
 export const db = drizzle(pool, { schema });
