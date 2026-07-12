@@ -1,4 +1,4 @@
-import { db, sqlite } from "./db";
+import { db, pool } from "./db";
 import {
   users,
   mods,
@@ -38,9 +38,9 @@ import {
 import { eq, desc, asc, and, sql, lt, or, isNull } from "drizzle-orm";
 
 import session from "express-session";
-import connectSqlite from "better-sqlite3-session-store";
+import connectPg from "connect-pg-simple";
 
-const SqliteStore = connectSqlite(session);
+const PgStore = connectPg(session);
 
 export interface IStorage {
   sessionStore: session.Store;
@@ -127,9 +127,9 @@ export class DatabaseStorage implements IStorage {
   sessionStore: session.Store;
 
   constructor() {
-    this.sessionStore = new SqliteStore({
-      client: sqlite,
-      expired: { clear: true, intervalMs: 900000 }
+    this.sessionStore = new PgStore({
+      pool: pool,
+      createTableIfMissing: true,
     });
   }
 

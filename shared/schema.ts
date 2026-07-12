@@ -1,25 +1,26 @@
 import {
-  sqliteTable,
+  pgTable,
   text,
   integer,
-} from "drizzle-orm/sqlite-core";
+  serial,
+} from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = sqliteTable("users", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
-  role: text("role", { enum: ["ADMIN", "USER"] })
+  role: text("role")
     .default("USER")
     .notNull(),
   adminSecret: text("admin_secret"),
   createdAt: text("created_at"),
 });
 
-export const mods = sqliteTable("mods", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const mods = pgTable("mods", {
+  id: serial("id").primaryKey(),
   title: text("title").notNull(),
   version: text("version").notNull(),
   description: text("description").notNull(),
@@ -30,10 +31,10 @@ export const mods = sqliteTable("mods", {
   createdAt: text("created_at"),
 });
 
-export const fusions = sqliteTable("fusions", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const fusions = pgTable("fusions", {
+  id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  type: text("type", { enum: ["Plant", "Zombie"] }).notNull(),
+  type: text("type").notNull(),
   recipe: text("recipe").notNull(),
   ability: text("ability").notNull(),
   imageUrl: text("image_url").notNull(),
@@ -43,8 +44,8 @@ export const fusions = sqliteTable("fusions", {
   createdAt: text("created_at"),
 });
 
-export const videos = sqliteTable("videos", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const videos = pgTable("videos", {
+  id: serial("id").primaryKey(),
   title: text("title").notNull(),
   thumbnailUrl: text("thumbnail_url").notNull(),
   youtubeUrl: text("youtube_url").notNull(),
@@ -53,14 +54,14 @@ export const videos = sqliteTable("videos", {
   createdAt: text("created_at"),
 });
 
-export const settings = sqliteTable("settings", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const settings = pgTable("settings", {
+  id: serial("id").primaryKey(),
   key: text("key").notNull().unique(),
   value: text("value").notNull(),
 });
 
-export const categories = sqliteTable("categories", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   imageUrl: text("image_url"),
@@ -68,8 +69,8 @@ export const categories = sqliteTable("categories", {
   order: integer("order"),
 });
 
-export const categoryItems = sqliteTable("category_items", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const categoryItems = pgTable("category_items", {
+  id: serial("id").primaryKey(),
   categoryId: integer("category_id").notNull(),
   title: text("title").notNull(),
   description: text("description"),
@@ -78,21 +79,21 @@ export const categoryItems = sqliteTable("category_items", {
   createdAt: text("created_at"),
 });
 
-export const contributions = sqliteTable("contributions", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const contributions = pgTable("contributions", {
+  id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   title: text("title").notNull(),
   content: text("content").notNull(),
-  type: text("type", { enum: ["MOD", "FUSION", "BUG", "OTHER"] }).notNull(),
-  status: text("status", { enum: ["PENDING", "APPROVED", "REJECTED"] }).default("PENDING").notNull(),
+  type: text("type").notNull(),
+  status: text("status").default("PENDING").notNull(),
   adminNotes: text("admin_notes"),
   createdAt: text("created_at"),
 });
 
-export const comments = sqliteTable("comments", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const comments = pgTable("comments", {
+  id: serial("id").primaryKey(),
   entityId: integer("entity_id").notNull(),
-  entityType: text("entity_type", { enum: ["MOD", "FUSION"] }).notNull(),
+  entityType: text("entity_type").notNull(),
   username: text("username").notNull(),
   content: text("content").notNull(),
   rating: integer("rating"),
@@ -140,8 +141,8 @@ export const videosRelations = relations(videos, ({ many }) => ({
   comments: many(comments),
 }));
 
-export const bannedIps = sqliteTable("banned_ips", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const bannedIps = pgTable("banned_ips", {
+  id: serial("id").primaryKey(),
   ip: text("ip").notNull().unique(),
   reason: text("reason").notNull(),
   createdAt: text("created_at"),
@@ -153,20 +154,18 @@ export const insertBannedIpSchema = createInsertSchema(bannedIps).omit({
 });
 
 // ─── Auto Tasks (Telegram Bot) ──────────────────────────────
-export const autoTasks = sqliteTable("auto_tasks", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const autoTasks = pgTable("auto_tasks", {
+  id: serial("id").primaryKey(),
   telegramMessageId: integer("telegram_message_id"),
   sourceGroup: text("source_group"),
   filename: text("filename").notNull(),
   fileSize: integer("file_size"),
-  status: text("status", {
-    enum: ["pending", "downloading", "parsing", "publishing", "done", "error"],
-  })
+  status: text("status")
     .default("pending")
     .notNull(),
   errorMessage: text("error_message"),
   parsedData: text("parsed_data"), // JSON string from AI
-  resultType: text("result_type", { enum: ["mod", "fusion", "unknown"] }),
+  resultType: text("result_type"),
   resultId: integer("result_id"), // ID of created mod/fusion
   createdAt: text("created_at"),
   completedAt: text("completed_at"),
@@ -179,22 +178,20 @@ export const insertAutoTaskSchema = createInsertSchema(autoTasks).omit({
 });
 
 // ─── Drive Files (Google Drive Storage) ─────────────────────
-export const driveFiles = sqliteTable("drive_files", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const driveFiles = pgTable("drive_files", {
+  id: serial("id").primaryKey(),
   driveFileId: text("drive_file_id"),               // ID file trên Google Drive
   driveFolderId: text("drive_folder_id"),            // ID folder trên Drive
   driveLink: text("drive_link"),                     // Link tải trực tiếp
   fileName: text("file_name").notNull(),             // Tên file gốc
   fileSize: integer("file_size"),                    // Dung lượng (bytes)
-  status: text("status", {
-    enum: ["uploading", "ready", "expired", "restoring", "failed"],
-  }).default("uploading").notNull(),
+  status: text("status").default("uploading").notNull(),
   errorMessage: text("error_message"),
   telegramFileId: text("telegram_file_id"),          // Unique ID file trên Telegram (để re-upload)
   telegramChatId: text("telegram_chat_id"),          // Chat ID gốc
   telegramMessageId: integer("telegram_message_id"), // Message ID gốc
   sourceGroup: text("source_group"),                 // Nhóm Telegram gốc
-  entityType: text("entity_type", { enum: ["mod", "fusion"] }),
+  entityType: text("entity_type"),
   entityId: integer("entity_id"),                    // ID của mod/fusion tương ứng
   downloadCount: integer("download_count").default(0),
   lastDownloadedAt: text("last_downloaded_at"),      // Lần tải cuối

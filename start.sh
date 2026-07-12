@@ -1,18 +1,12 @@
 #!/bin/sh
 
-# Tạo thư mục data cho SQLite (Railway ephemeral filesystem)
-mkdir -p /tmp/data
-
-# Set DB_PATH mặc định nếu chưa có
-export DB_PATH="${DB_PATH:-/tmp/data/sqlite.db}"
-
-echo "==> DB_PATH: $DB_PATH"
 echo "==> NODE_ENV: $NODE_ENV"
 echo "==> PORT: $PORT"
+echo "==> DATABASE_URL set: $([ -n "$DATABASE_URL" ] && echo yes || echo NO)"
 
-# Chạy migration — dùng || true để server vẫn start nếu migrate fail
-echo "==> Running migrations..."
-npm run db:push 2>&1 || echo "WARN: Migration failed, continuing anyway..."
+# Chạy migration PostgreSQL
+echo "==> Running database migrations..."
+npm run db:push 2>&1 || echo "WARN: Migration failed, server will still start..."
 
 echo "==> Starting server..."
 node dist/index.cjs
