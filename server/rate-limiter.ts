@@ -1,4 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
+import { db } from "./db";
+import { bannedIps } from "@shared/schema";
+import { logger } from "./logger";
 
 /**
  * Production-grade sliding-window rate limiter.
@@ -24,6 +27,8 @@ interface RateLimiterOptions {
   message?: string;
   /** Skip if returns true */
   skip?: (req: Request) => boolean;
+  /** Auto-ban if limit exceeded this many times (0 to disable) */
+  autoBanThreshold?: number;
 }
 
 class SlidingWindowRateLimiter {
@@ -91,6 +96,25 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
+// ─── Auto-ban tracker ────────────────────────────────────────
+const violationTracker = new Map<string, { count: number; expiresAt: number }>();
+const BANNED_CACHE = new Set<string>(); // Fast in-memory check for banned IPs
+
+async function banIpTemporarily(ip: string, reason: string) {
+  if (BANNED_CACHE.has(ip)) return;
+  BANNED_CACHE.add(ip);
+  logger.security(`AUTO-BAN triggered for IP: ${ip}. Reason: ${reason}`);
+  try {
+    // Try to save to database for persistence
+    await db.insert(bannedIps).values({
+      ip,
+      reason: `[Auto-Ban] ${reason}`,
+    }).onConflictDoNothing();
+  } catch (error) {
+    logger.error(`Failed to save banned IP to DB: ${error}`);
+  }
+}
+
 export function createRateLimiter(options: RateLimiterOptions) {
   const limiter = new SlidingWindowRateLimiter(options);
   const keyGen = options.keyGenerator || getClientIp;
@@ -98,6 +122,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
 
   return (req: Request, res: Response, next: NextFunction) => {
     if (options.skip?.(req)) return next();
+
+    const ip = getClientIp(req);
+    // 1. Check if IP is already in our fast-ban cache
+    if (BANNED_CACHE.has(ip)) {
+      return res.status(403).json({ message: "IP của bạn đã bị cấm vĩnh viễn do lạm dụng hệ thống." });
+    }
 
     const key = keyGen(req);
     const result = limiter.check(key);
@@ -112,6 +142,23 @@ export function createRateLimiter(options: RateLimiterOptions) {
 
     if (!result.allowed) {
       res.setHeader("Retry-After", Math.ceil(result.resetMs / 1000));
+      
+      // Auto-ban logic
+      if (options.autoBanThreshold && options.autoBanThreshold > 0) {
+        const now = Date.now();
+        let tracker = violationTracker.get(ip);
+        if (!tracker || tracker.expiresAt < now) {
+          tracker = { count: 0, expiresAt: now + 60000 }; // 1 minute tracking window
+        }
+        tracker.count++;
+        violationTracker.set(ip, tracker);
+
+        if (tracker.count >= options.autoBanThreshold) {
+          banIpTemporarily(ip, "Spamming requests excessively");
+          return res.status(403).json({ message: "IP của bạn đã bị cấm do spam liên tục." });
+        }
+      }
+
       return res.status(429).json({ message });
     }
 
@@ -229,12 +276,22 @@ export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction
 
 // ─── Pre-configured limiters ──────────────────────────────────
 
-/** Global: 500 req/min/IP (generous for SPA — multiple API calls per page) */
+/** Burst: 25 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
+export const burstLimiter = createRateLimiter({
+  windowMs: 5 * 1000,
+  max: 25,
+  message: "Yêu cầu quá nhanh. Vui lòng chậm lại.",
+  skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
+  autoBanThreshold: 2, // Vi phạm 2 lần burst -> Ban
+});
+
+/** Global: 150 req/min/IP (giảm từ 500 xuống 150) */
 export const globalLimiter = createRateLimiter({
   windowMs: 60 * 1000,
-  max: 500,
+  max: 150,
   message: "Quá nhiều request. Vui lòng thử lại sau.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
+  autoBanThreshold: 3, // Vi phạm 3 lần rate limit global -> Ban
 });
 
 /** Auth: 7 req/min/IP */

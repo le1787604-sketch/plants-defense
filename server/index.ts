@@ -6,7 +6,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { securityHeaders } from "./security";
 import { csrfCookieSetter, csrfProtection } from "./csrf";
-import { globalLimiter, ipLockMiddleware } from "./rate-limiter";
+import { globalLimiter, burstLimiter, ipLockMiddleware } from "./rate-limiter";
 import { requestLogger, logger } from "./logger";
 import { anomalyDetector } from "./anomaly-detector";
 import { storage } from "./storage";
@@ -69,7 +69,7 @@ app.use(requestLogger());
 // (Static files, HTML pages, Vite HMR must not be rate-limited or CSRF-checked)
 app.use("/api", anomalyDetector());
 app.use("/api", ipLockMiddleware);
-app.use("/api", globalLimiter);
+app.use("/api", burstLimiter, globalLimiter);
 app.use(csrfCookieSetter());
 app.use("/api", csrfProtection());
 
