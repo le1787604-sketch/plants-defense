@@ -162,7 +162,7 @@ export const CacheKeys = {
 // ─── Cache TTLs (in seconds) ─────────────────────────────────
 export const CacheTTL = {
   /** Lists that change infrequently */
-  STATIC: 120,       // 2 minutes
+  STATIC: 300,       // 5 minutes
   /** Individual items */
   ITEM: 120,         // 2 minutes
   /** Search results */
@@ -170,5 +170,5 @@ export const CacheTTL = {
   /** Settings (maintenance, servers) */
   SETTINGS: 30,      // 30 seconds
   /** short-lived */
-  NOTIFICATIONS: 30, // 30 seconds
+  NOTIFICATIONS: 60, // 1 minute
 } as const;
