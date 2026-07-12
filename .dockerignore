@@ -1,0 +1,13 @@
+.env
+.env.local
+.env.production
+node_modules
+dist
+*.db
+*.db-shm
+*.db-wal
+.git
+logs/
+*.log
+attached_assets/
+unzipped_source/

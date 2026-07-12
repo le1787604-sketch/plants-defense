@@ -1,0 +1,1380 @@
+import type { Express } from "express";
+import type { Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import path from "path";
+import express from "express";
+import multer from "multer";
+import { z } from "zod";
+import fs from "fs";
+
+import { setupAuth } from "./auth";
+import { storage } from "./storage";
+import {
+  insertCategorySchema,
+  insertCategoryItemSchema,
+  insertContributionSchema,
+  insertCommentSchema,
+} from "@shared/schema";
+import { api } from "@shared/routes";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { sanitizeObject, sanitizeString } from "./sanitize";
+import { writeLimiter, uploadLimiter } from "./rate-limiter";
+import { cache, CacheKeys, CacheTTL } from "./cache";
+import { logger } from "./logger";
+import { getAnomalyStats } from "./anomaly-detector";
+import { setWSS, broadcastNewContent, broadcastContentChange } from "./broadcast";
+import {
+  sendTelegramCode,
+  loginTelegram,
+  disconnectTelegram,
+  reconnectTelegram,
+  startListening,
+  stopListening,
+  getTelegramStatus,
+  restoreDriveFile,
+  type WatchedGroup,
+} from "./telegram";
+import { getBotLogs } from "./bot-logger";
+import { resetAIClient } from "./ai";
+import { verifyVideoSource } from "./scraper";
+import { runChannelMonitor, getMonitorLogs, analyzeLatestVideo, ChannelMonitorConfig } from "./channel-monitor";
+import { isDriveReady, getDriveStorageInfo, resetDriveClient, getGoogleAuthUrl, exchangeAuthCode } from "./google-drive";
+import { encryptString } from "./crypto";
+import { runCleanup } from "./drive-cleanup";
+
+async function seedDatabase() {
+  const existingMods = await storage.getMods();
+  if (existingMods.data.length === 0) {
+    await storage.createMod({
+      title: "Fusion Mod",
+      version: "1.0.0",
+      description:
+        "PvZ Fusion Mod with a curated collection of fusions, downloads, and videos.",
+      changelog:
+        "- Initial release\n- Added FusionDex\n- Added basic admin panel\n- Upload support for images and files",
+      imageUrl: "https://placehold.co/1200x630/1F2937/FFFFFF?text=Fusion+Mod",
+      fileUrl: "#",
+    });
+
+    await storage.createMod({
+      title: "Fusion Mod",
+      version: "1.1.0",
+      description:
+        "Expanded content pack with balance tweaks and a bigger fusion roster.",
+      changelog:
+        "- Added new fusions\n- Balance adjustments\n- Improved UI polish",
+      imageUrl: "https://placehold.co/1200x630/14532D/FFFFFF?text=Fusion+Mod+1.1",
+      fileUrl: "#",
+    });
+  }
+
+  const existingFusions = await storage.getFusions();
+  if (existingFusions.data.length === 0) {
+    await storage.createFusion({
+      name: "Pea-nut",
+      type: "Plant",
+      recipe: "Peashooter + Wall-nut",
+      ability: "Shoots peas while providing solid front-line protection.",
+      imageUrl: "https://placehold.co/640x640/166534/FFFFFF?text=Pea-nut",
+      fileUrl: null,
+      videoUrl: null,
+    });
+
+    await storage.createFusion({
+      name: "Sun-shroom",
+      type: "Plant",
+      recipe: "Sunflower + Puff-shroom",
+      ability: "Generates sun and can poke nearby enemies at night.",
+      imageUrl: "https://placehold.co/640x640/F59E0B/111827?text=Sun-shroom",
+      fileUrl: null,
+      videoUrl: null,
+    });
+
+    await storage.createFusion({
+      name: "Cone Bruiser",
+      type: "Zombie",
+      recipe: "Conehead + Buckethead",
+      ability: "Extra armor layers with a short burst charge attack.",
+      imageUrl: "https://placehold.co/640x640/7C3AED/FFFFFF?text=Cone+Bruiser",
+      fileUrl: null,
+      videoUrl: null,
+    });
+  }
+
+  const existingVideos = await storage.getVideos();
+  if (existingVideos.length === 0) {
+    await storage.createVideo({
+      title: "Fusion Mod Showcase",
+      thumbnailUrl: "https://placehold.co/1200x630/DC2626/FFFFFF?text=Showcase",
+      youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      description:
+        "A quick tour of the mod, new fusions, and how to install the pack.",
+    });
+
+    await storage.createVideo({
+      title: "FusionDex Deep Dive",
+      thumbnailUrl: "https://placehold.co/1200x630/2563EB/FFFFFF?text=FusionDex",
+      youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      description:
+        "Breaking down recipes and abilities, plus tips to build strong lineups.",
+    });
+  }
+}
+
+// ─── Helper: parse pagination params ──────────────────────────
+function parsePagination(query: any): { page: number; limit: number; offset: number } {
+  const page = Math.max(1, parseInt(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit) || 20));
+  return { page, limit, offset: (page - 1) * limit };
+}
+
+export async function registerRoutes(
+  httpServer: Server,
+  app: Express,
+): Promise<Server> {
+  // Static folder for uploaded assets
+  app.use(
+    "/api/uploads",
+    express.static(path.join(process.cwd(), "client/public/uploads")),
+  );
+
+  // Ensure upload folder exists (multer will error if missing)
+  const uploadDir = path.join(process.cwd(), "client/public/uploads");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+
+  const uploadStorage = multer.diskStorage({
+    destination: (_req: any, _file: any, cb: any) => {
+      cb(null, uploadDir);
+    },
+    filename: (_req: any, file: any, cb: any) => {
+      const uniqueSuffix =
+        Date.now() + "-" + Math.round(Math.random() * 1e9).toString(10);
+      cb(null, uniqueSuffix + path.extname(file.originalname));
+    },
+  });
+
+  // File upload with type validation
+  const ALLOWED_MIME_TYPES = [
+    "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml",
+    "application/zip", "application/x-rar-compressed", "application/x-7z-compressed",
+  ];
+
+  const upload = multer({
+    storage: uploadStorage,
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB
+    },
+    fileFilter: (_req: any, file: any, cb: any) => {
+      if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error(`File type ${file.mimetype} not allowed`));
+      }
+    },
+  });
+
+  setupAuth(app);
+  registerObjectStorageRoutes(app);
+
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated() || req.user?.role !== "ADMIN") {
+      return res
+        .status(403)
+        .json({ message: "Forbidden: Admin access required" });
+    }
+    if (req.user?.adminSecret && !req.session.is2FAVerified) {
+      return res.status(403).json({ message: "Forbidden: 2FA required", requires2FA: true });
+    }
+    next();
+  };
+
+  // Require any authenticated user
+  const requireAuth = (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    next();
+  };
+
+  // ─── Health Check (for monitoring / load balancers) ───────
+  app.get("/api/health", (_req, res) => {
+    const memUsage = process.memoryUsage();
+    const cacheStats = cache.getStats();
+    const anomalyStats = getAnomalyStats();
+    res.json({
+      status: "ok",
+      uptime: Math.floor(process.uptime()),
+      memory: {
+        rss: Math.round(memUsage.rss / 1024 / 1024) + "MB",
+        heap: Math.round(memUsage.heapUsed / 1024 / 1024) + "MB",
+      },
+      cache: cacheStats,
+      security: anomalyStats,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Maintenance Middleware
+  app.use(async (req, res, next) => {
+    // Use cache for maintenance check to avoid DB hit on every request
+    let isMaintenance = cache.get<boolean>("maintenance:status");
+    if (isMaintenance === null) {
+      const maintenance = await storage.getSetting("maintenance");
+      isMaintenance = maintenance === "true";
+      cache.set("maintenance:status", isMaintenance, CacheTTL.SETTINGS);
+    }
+
+    const isAdmin = req.isAuthenticated() && (req.user as any)?.role === "ADMIN" && (!(req.user as any)?.adminSecret || req.session.is2FAVerified);
+
+    const isApiRoute = req.path.startsWith("/api/");
+    const isExemptApi = req.path.startsWith("/api/login")
+      || req.path.startsWith("/api/user")
+      || req.path.startsWith("/api/settings/servers")
+      || req.path.startsWith("/api/health")
+      || req.path.startsWith("/api/csrf");
+
+    if (isMaintenance && !isAdmin) {
+      // Block protected API calls
+      if (isApiRoute && !isExemptApi) {
+        return res.status(503).json({ message: "Đang bảo trì" });
+      }
+      // Show maintenance HTML only for root / (SPA handles /login via index.html)
+      if (!isApiRoute && (req.path === "/" || req.path === "/wiki")) {
+        const serversRaw = await storage.getSetting("servers");
+        const servers: { id: string; name: string; url: string }[] = serversRaw ? JSON.parse(serversRaw) : [];
+        // Sanitize server URLs to prevent XSS
+        const serverRows = servers.map(s => {
+          const safeName = sanitizeString(s.name, 100);
+          const safeUrl = sanitizeString(s.url, 500);
+          return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="sv"><span>${safeName}</span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`;
+        }).join("");
+        return res.send(`<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Bảo Trì | PvZ Fusion Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet"/>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#0d2b1a 0%,#071410 40%,#050d0a 100%);display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif;color:#fff}.wrap{text-align:center;padding:2rem 1.5rem;max-width:520px;width:100%}.ic{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,#0f3d28,#071a10);border:1.5px solid rgba(34,197,94,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 2rem;box-shadow:0 0 40px rgba(34,197,94,.15)}.ic svg{color:#22c55e}h1{font-size:2rem;font-weight:900;margin-bottom:.75rem;line-height:1.2}h1 span{color:#22c55e}.sub{font-size:.9rem;color:rgba(255,255,255,.5);margin-bottom:2rem;line-height:1.6}.btn{display:inline-flex;align-items:center;gap:.5rem;background:transparent;border:1.5px solid rgba(255,255,255,.2);color:#fff;padding:.65rem 1.5rem;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;text-decoration:none;transition:all .2s;margin-bottom:2.5rem}.btn:hover{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.05)}.box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:1.25rem;text-align:left}.lbl{font-size:.7rem;font-weight:700;letter-spacing:.12em;color:#22c55e;text-transform:uppercase;margin-bottom:.875rem}.sv{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.75rem 1rem;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;margin-bottom:.5rem;transition:all .2s}.sv:last-child{margin-bottom:0}.sv:hover{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3)}.sv svg{opacity:.5}.sv:hover svg{opacity:1;color:#22c55e}.admin-hint{margin-top:1.5rem;font-size:.75rem;color:rgba(255,255,255,.25)}.admin-hint a{color:rgba(34,197,94,.6);text-decoration:none}.admin-hint a:hover{color:#22c55e}</style></head>
+<body><div class="wrap"><div class="ic"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div><h1>Web đang <span>bảo trì</span></h1><p class="sub">Hãy quay lại sau hoặc thử các server khác bên dưới.</p>${servers.length > 0 ? `<div class="box"><div class="lbl">Server Khác</div>${serverRows}</div>` : ""}<p class="admin-hint">Người dùng thường? Hãy quay lại sau.</p></div></body></html>`);
+      }
+    }
+    next();
+  });
+
+  // ─── Search API (optimized: DB-level query) ───────────────
+  app.get("/api/search", async (req, res) => {
+    const q = sanitizeString(String(req.query.q ?? ""), 100).toLowerCase();
+    if (!q || q.length < 1) return res.json([]);
+
+    // Check cache first
+    const cacheKey = CacheKeys.search(q);
+    const cached = cache.get<any[]>(cacheKey);
+    if (cached) return res.json(cached);
+
+    const [mods, fusions, videos] = await Promise.all([
+      storage.getMods(),
+      storage.getFusions(),
+      storage.getVideos(),
+    ]);
+
+    const results: { type: string; id: number; title: string; subtitle: string; imageUrl: string }[] = [];
+    for (const m of mods.data) {
+      if (m.title.toLowerCase().includes(q) || (m.description ?? "").toLowerCase().includes(q)) {
+        results.push({ type: "mod", id: m.id, title: m.title, subtitle: `v${m.version}`, imageUrl: m.imageUrl ?? "" });
+      }
+    }
+    for (const f of fusions.data) {
+      if (f.name.toLowerCase().includes(q) || (f.recipe ?? "").toLowerCase().includes(q) || (f.ability ?? "").toLowerCase().includes(q)) {
+        results.push({ type: "fusion", id: f.id, title: f.name, subtitle: f.type, imageUrl: f.imageUrl ?? "" });
+      }
+    }
+    for (const v of videos) {
+      if (v.title.toLowerCase().includes(q) || (v.description ?? "").toLowerCase().includes(q)) {
+        results.push({ type: "video", id: v.id, title: v.title, subtitle: "Video", imageUrl: v.thumbnailUrl ?? "" });
+      }
+    }
+
+    const limited = results.slice(0, 12);
+    cache.set(cacheKey, limited, CacheTTL.SEARCH);
+    res.json(limited);
+  });
+
+  // ─── Notifications (cached) ───────────────────────────────
+  app.get("/api/notifications", async (req, res) => {
+    const cached = cache.get<any[]>(CacheKeys.notifications);
+    if (cached) return res.json(cached);
+
+    const [mods, fusions] = await Promise.all([
+      storage.getMods(),
+      storage.getFusions(),
+    ]);
+    const results: { id: number; type: string; entityId: number; title: string; description: string; imageUrl: string; url: string; createdAt: string }[] = [];
+    let idCounter = 1;
+    for (const m of mods.data) {
+      if (!m.createdAt) continue;
+      results.push({ id: idCounter++, type: "MOD", entityId: m.id, title: m.title, description: "Bản mod mới đã được cập nhật!", imageUrl: m.imageUrl ?? "", url: `/mods/${m.id}`, createdAt: m.createdAt });
+    }
+    for (const f of fusions.data) {
+      if (!f.createdAt) continue;
+      results.push({ id: idCounter++, type: "FUSION", entityId: f.id, title: f.name, description: `${f.type === "Plant" ? "Thực vật" : "Zombie"} lai mới đã xuất hiện!`, imageUrl: f.imageUrl ?? "", url: `/dex/${f.id}`, createdAt: f.createdAt });
+    }
+    results.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const limited = results.slice(0, 10);
+    cache.set(CacheKeys.notifications, limited, CacheTTL.NOTIFICATIONS);
+    res.json(limited);
+  });
+
+  // ─── Security API ─────────────────────────────────────────
+  app.get("/api/security/banned-ips", requireAdmin, async (req, res) => {
+    const ips = await storage.getBannedIps();
+    res.json(ips);
+  });
+
+  app.delete("/api/security/banned-ips/:ip", requireAdmin, writeLimiter, async (req, res) => {
+    const ip = req.params.ip as string;
+    await storage.unbanIp(ip);
+    res.status(204).send();
+  });
+
+  // ─── Telegram Bot API ─────────────────────────────────────
+  // Save API keys (Gemini, OpenAI, Telegram) and Model
+  app.post("/api/bot/config", requireAdmin, writeLimiter, async (req, res) => {
+    const { geminiApiKey, openaiApiKey, aiModel, telegramApiId, telegramApiHash, googleDriveCredentials, videoScrapeUrl, videoScrapeUrl2 } = req.body;
+    if (geminiApiKey !== undefined) {
+      await storage.setSetting("gemini_api_key", geminiApiKey);
+    }
+    if (openaiApiKey !== undefined) {
+      await storage.setSetting("openai_api_key", openaiApiKey);
+    }
+    if (aiModel) {
+      await storage.setSetting("ai_model", aiModel);
+    }
+    if (geminiApiKey !== undefined || openaiApiKey !== undefined || aiModel) {
+      resetAIClient();
+    }
+    if (telegramApiId) await storage.setSetting("telegram_api_id", String(telegramApiId));
+    if (telegramApiHash) await storage.setSetting("telegram_api_hash", telegramApiHash);
+
+    if (googleDriveCredentials !== undefined) {
+      await storage.setSetting("google_drive_credentials", googleDriveCredentials);
+      resetDriveClient();
+    }
+    if (videoScrapeUrl !== undefined) {
+      await storage.setSetting("video_scrape_url", videoScrapeUrl);
+    }
+    if (videoScrapeUrl2 !== undefined) {
+      await storage.setSetting("video_scrape_url_2", videoScrapeUrl2);
+    }
+
+    res.json({ success: true });
+  });
+
+  // Verify Gemini API Key and auto-detect best model
+  app.post("/api/bot/verify-gemini", requireAdmin, writeLimiter, async (req, res) => {
+    const { apiKey } = req.body;
+    if (!apiKey) return res.status(400).json({ message: "API Key required" });
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+      if (!response.ok) {
+        throw new Error("Invalid API Key or API error");
+      }
+      const data = await response.json();
+      const models = data.models || [];
+      // Filter models that support generation
+      const genModels = models.filter((m: any) => m.supportedGenerationMethods?.includes("generateContent"));
+
+      let bestModel = "gemini-1.5-flash";
+      const modelNames = genModels.map((m: any) => m.name.replace('models/', ''));
+
+      if (modelNames.includes("gemini-2.5-flash")) bestModel = "gemini-2.5-flash";
+      else if (modelNames.includes("gemini-2.0-flash")) bestModel = "gemini-2.0-flash";
+      else if (modelNames.includes("gemini-1.5-pro")) bestModel = "gemini-1.5-pro";
+      else if (modelNames.includes("gemini-1.5-flash")) bestModel = "gemini-1.5-flash";
+      else if (modelNames.length > 0) bestModel = modelNames[0];
+
+      res.json({ success: true, model: bestModel, availableModels: modelNames });
+    } catch (e: any) {
+      res.status(400).json({ success: false, message: e.message });
+    }
+  });
+
+  app.get("/api/bot/config", requireAdmin, async (_req, res) => {
+    const aiModel = await storage.getSetting("ai_model");
+    const geminiKey = await storage.getSetting("gemini_api_key");
+    const openaiKey = await storage.getSetting("openai_api_key");
+    const apiId = await storage.getSetting("telegram_api_id");
+    const apiHash = await storage.getSetting("telegram_api_hash");
+    const phone = await storage.getSetting("telegram_phone");
+    const sourceGroupsRaw = await storage.getSetting("telegram_source_groups");
+    const googleDriveCreds = await storage.getSetting("google_drive_credentials");
+    const videoScrapeUrl = await storage.getSetting("video_scrape_url");
+    const videoScrapeUrl2 = await storage.getSetting("video_scrape_url_2");
+
+    let sourceGroups: WatchedGroup[] = [];
+    try { if (sourceGroupsRaw) sourceGroups = JSON.parse(sourceGroupsRaw); } catch { }
+
+    res.json({
+      aiModel: aiModel || "gemini-1.5-flash",
+      geminiApiKey: geminiKey ? "****" + geminiKey.slice(-4) : null,
+      openaiApiKey: openaiKey ? "****" + openaiKey.slice(-4) : null,
+      telegramApiId: apiId || null,
+      telegramApiHash: apiHash ? "****" + apiHash.slice(-4) : null,
+      telegramPhone: phone || null,
+      googleDriveCredentials: googleDriveCreds ? "****" : null,
+      videoScrapeUrl: videoScrapeUrl || null,
+      videoScrapeUrl2: videoScrapeUrl2 || null,
+      sourceGroups,
+      status: getTelegramStatus(),
+    });
+  });
+
+  // Verify Channel / Video Source functionality
+  app.post("/api/bot/verify-source", requireAdmin, writeLimiter, async (req, res) => {
+    const { url } = req.body;
+    if (!url) return res.status(400).json({ message: "URL is required" });
+
+    const result = await verifyVideoSource(url);
+    if (result.success) {
+      res.json(result);
+    } else {
+      res.status(400).json({ message: result.error || "Lỗi kiểm tra kênh" });
+    }
+  });
+
+  // Telegram: Send verification code
+  app.post("/api/bot/telegram/send-code", requireAdmin, writeLimiter, async (req, res) => {
+    const { phoneNumber } = req.body;
+    const apiIdStr = await storage.getSetting("telegram_api_id");
+    const apiHash = await storage.getSetting("telegram_api_hash");
+
+    if (!apiIdStr || !apiHash) {
+      return res.status(400).json({ message: "Telegram API credentials not configured" });
+    }
+    if (!phoneNumber) {
+      return res.status(400).json({ message: "Phone number required" });
+    }
+
+    const result = await sendTelegramCode(parseInt(apiIdStr), apiHash, phoneNumber);
+    if (result.success) {
+      res.json({ success: true });
+    } else {
+      res.status(400).json({ message: result.error });
+    }
+  });
+
+  // Telegram: Login with code
+  app.post("/api/bot/telegram/login", requireAdmin, writeLimiter, async (req, res) => {
+    const { phoneNumber, code, password } = req.body;
+    const apiIdStr = await storage.getSetting("telegram_api_id");
+    const apiHash = await storage.getSetting("telegram_api_hash");
+
+    if (!apiIdStr || !apiHash) {
+      return res.status(400).json({ message: "Telegram API credentials not configured" });
+    }
+
+    const result = await loginTelegram(parseInt(apiIdStr), apiHash, phoneNumber, code, password);
+    if (result.success) {
+      res.json({ success: true });
+    } else {
+      res.status(400).json({ message: result.error });
+    }
+  });
+
+  // Telegram: Disconnect
+  app.post("/api/bot/telegram/disconnect", requireAdmin, async (_req, res) => {
+    await disconnectTelegram();
+    res.json({ success: true });
+  });
+
+  // Telegram: Start/stop listening
+  app.post("/api/bot/telegram/listen", requireAdmin, writeLimiter, async (req, res) => {
+    const { groups, action } = req.body;
+
+    if (action === "stop") {
+      stopListening();
+      return res.json({ success: true, listening: false });
+    }
+
+    if (!groups || !Array.isArray(groups) || groups.length === 0) {
+      return res.status(400).json({ message: "At least one group is required" });
+    }
+
+    const result = await startListening(groups as WatchedGroup[]);
+    if (result.success) {
+      res.json({ success: true, listening: true });
+    } else {
+      res.status(400).json({ message: result.error });
+    }
+  });
+
+  // Telegram: Get status
+  app.get("/api/bot/status", requireAdmin, async (_req, res) => {
+    res.json(getTelegramStatus());
+  });
+
+  // ─── Auto Tasks API ───────────────────────────────────────
+  app.get("/api/bot/logs", requireAdmin, (_req, res) => {
+    res.json(getBotLogs());
+  });
+
+  app.get("/api/bot/tasks", requireAdmin, async (req, res) => {
+    const limit = parseInt(req.query.limit as string) || 100;
+    const tasks = await storage.getAutoTasks(limit);
+    res.json(tasks);
+  });
+
+  app.post("/api/bot/tasks/:id/retry", requireAdmin, writeLimiter, async (req, res) => {
+    const task = await storage.retryAutoTask(Number(req.params.id));
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    res.json(task);
+  });
+
+  app.delete("/api/bot/tasks/:id", requireAdmin, async (req, res) => {
+    await storage.deleteAutoTask(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // ─── Google Drive API ─────────────────────────────────────
+  app.get("/api/drive/status", requireAdmin, async (_req, res) => {
+    try {
+      const ready = await isDriveReady();
+      let storageInfo = null;
+      if (ready) {
+        const raw = await getDriveStorageInfo();
+        const dbUsedBytes = await storage.getDriveStorageUsed();
+
+        if (raw) {
+          const actualUsed = raw.used > 0 ? raw.used : dbUsedBytes;
+
+          storageInfo = {
+            usedBytes: actualUsed,
+            totalBytes: raw.limit,
+            percentage: raw.limit > 0 ? (actualUsed / raw.limit) * 100 : 0,
+            fileCount: raw.fileCount,
+          };
+        }
+      }
+      res.json({ ready, storage: storageInfo });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Drive credentials status (OAuth2)
+  app.get("/api/settings/drive-credentials", requireAdmin, async (_req, res) => {
+    try {
+      const clientId = await storage.getSetting("google_drive_client_id");
+      const clientSecret = await storage.getSetting("google_drive_client_secret");
+      const refreshToken = await storage.getSetting("google_drive_refresh_token");
+      const folderId = await storage.getSetting("google_drive_folder_id");
+      res.json({
+        isConfigured: !!(clientId && clientSecret && refreshToken && folderId),
+        hasClientId: !!clientId,
+        hasClientSecret: !!clientSecret,
+        hasRefreshToken: !!refreshToken,
+        folderId: folderId || "",
+        clientId: clientId || "",
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Save OAuth2 Client ID, Secret, and Folder ID
+  app.post("/api/settings/drive-credentials", requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const { clientId, clientSecret, folderId } = req.body;
+      if (!clientId) return res.status(400).json({ message: "Client ID bắt buộc" });
+      if (!folderId) return res.status(400).json({ message: "Folder ID bắt buộc" });
+
+      await storage.setSetting("google_drive_client_id", clientId.trim());
+      // Only update secret if it's not the "keep existing" sentinel
+      if (clientSecret && clientSecret !== "KEEP_EXISTING") {
+        await storage.setSetting("google_drive_client_secret", encryptString(clientSecret.trim()));
+      }
+      await storage.setSetting("google_drive_folder_id", folderId.trim());
+      resetDriveClient();
+
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Generate Google OAuth2 authorization URL
+  app.post("/api/drive/auth-url", requireAdmin, async (req, res) => {
+    try {
+      const clientId = await storage.getSetting("google_drive_client_id");
+      const encryptedSecret = await storage.getSetting("google_drive_client_secret");
+      if (!clientId || !encryptedSecret) {
+        return res.status(400).json({ message: "Hãy lưu Client ID và Client Secret trước" });
+      }
+      const clientSecret = (await import("./crypto")).decryptString(encryptedSecret);
+      // Use the origin from the request to build redirect URI
+      const origin = `${req.protocol}://${req.get("host")}`;
+      const redirectUri = `${origin}/api/drive/auth-callback`;
+      const url = getGoogleAuthUrl(clientId, clientSecret, redirectUri);
+      res.json({ url });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // OAuth2 callback - exchanges code for refresh token
+  app.get("/api/drive/auth-callback", async (req, res) => {
+    try {
+      const code = req.query.code as string;
+      if (!code) {
+        return res.status(400).send("Missing authorization code");
+      }
+      const clientId = await storage.getSetting("google_drive_client_id");
+      const encryptedSecret = await storage.getSetting("google_drive_client_secret");
+      if (!clientId || !encryptedSecret) {
+        return res.status(400).send("Client credentials not configured");
+      }
+      const clientSecret = (await import("./crypto")).decryptString(encryptedSecret);
+      const origin = `${req.protocol}://${req.get("host")}`;
+      const redirectUri = `${origin}/api/drive/auth-callback`;
+      const refreshToken = await exchangeAuthCode(code, clientId, clientSecret, redirectUri);
+
+      // Encrypt and save the refresh token
+      await storage.setSetting("google_drive_refresh_token", encryptString(refreshToken));
+      resetDriveClient();
+
+      // Redirect back to admin page with success message
+      res.send(`<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Xác thực thành công</title>
+<style>body{background:#0a0f1a;color:#e2e8f0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.card{background:rgba(30,41,59,.6);border:1px solid rgba(16,185,129,.3);border-radius:20px;padding:3rem;text-align:center;max-width:480px;box-shadow:0 20px 50px rgba(0,0,0,.4)}.icon{width:64px;height:64px;background:rgba(16,185,129,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem}h1{font-size:1.5rem;font-weight:700;margin-bottom:.75rem;color:#10b981}p{color:#94a3b8;line-height:1.6;margin-bottom:1.5rem}.btn{display:inline-block;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:.75rem 2rem;border-radius:12px;text-decoration:none;font-weight:600;transition:transform .2s}.btn:hover{transform:scale(1.05)}</style></head>
+<body><div class="card"><div class="icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h1>Xác thực Google Drive thành công!</h1><p>Tài khoản Google của bạn đã được kết nối. Bạn có thể đóng tab này và quay lại trang Admin.</p><a href="/admin" class="btn">Quay lại Admin</a></div></body></html>`);
+    } catch (e: any) {
+      res.status(500).send(`<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Lỗi xác thực</title>
+<style>body{background:#0a0f1a;color:#e2e8f0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.card{background:rgba(30,41,59,.6);border:1px solid rgba(239,68,68,.3);border-radius:20px;padding:3rem;text-align:center;max-width:480px}h1{color:#ef4444;font-size:1.5rem;margin-bottom:1rem}p{color:#94a3b8;line-height:1.6}.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:1rem;margin-top:1rem;font-family:monospace;font-size:.8rem;color:#fca5a5;word-break:break-all}</style></head>
+<body><div class="card"><h1>Lỗi xác thực Google Drive</h1><p>Không thể hoàn tất quá trình xác thực.</p><div class="err">${e.message}</div></div></body></html>`);
+    }
+  });
+
+  // Disconnect / remove Google Drive OAuth2 credentials
+  app.post("/api/drive/disconnect", requireAdmin, writeLimiter, async (_req, res) => {
+    try {
+      await storage.setSetting("google_drive_client_id", "");
+      await storage.setSetting("google_drive_client_secret", "");
+      await storage.setSetting("google_drive_refresh_token", "");
+      await storage.setSetting("google_drive_folder_id", "");
+      resetDriveClient();
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/drive/files", requireAdmin, async (_req, res) => {
+    try {
+      const files = await storage.getDriveFiles();
+      res.json(files);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/drive/cleanup-now", requireAdmin, writeLimiter, async (_req, res) => {
+    try {
+      const result = await runCleanup();
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/drive/file/:id", async (req, res) => {
+    try {
+      const file = await storage.getDriveFile(Number(req.params.id));
+      if (!file) return res.status(404).json({ message: "Drive file not found" });
+      res.json({
+        id: file.id,
+        fileName: file.fileName,
+        fileSize: file.fileSize,
+        status: file.status,
+        errorMessage: file.errorMessage,
+        downloadCount: file.downloadCount,
+        lastDownloadedAt: file.lastDownloadedAt,
+      });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/drive/restore/:id", async (req, res) => {
+    try {
+      const fileId = Number(req.params.id);
+      const file = await storage.getDriveFile(fileId);
+      if (!file) return res.status(404).json({ message: "Drive file not found" });
+
+      if (file.status === "expired" || file.status === "failed") {
+        restoreDriveFile(fileId).catch(err => {
+          logger.error("Background file restoration error", { fileId, error: err.message });
+        });
+      }
+      res.json({ success: true, status: "restoring" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/drive/download/:id", async (req, res) => {
+    try {
+      const fileId = Number(req.params.id);
+      const file = await storage.getDriveFile(fileId);
+      if (!file) return res.status(404).send("File not found");
+
+      if (file.status === "ready" && file.driveLink) {
+        await storage.incrementDownloadCount(fileId);
+        return res.redirect(file.driveLink);
+      }
+
+      // If file is not ready, start restoration if needed
+      if (file.status === "expired" || file.status === "failed") {
+        restoreDriveFile(fileId).catch(err => {
+          logger.error("Background download-triggered file restoration error", { fileId, error: err.message });
+        });
+      }
+
+      // Return a beautiful glassmorphic loader page that refreshes
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.send(`
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="5">
+  <title>Khôi phục file từ Telegram | PvZ Fusion Hub</title>
+  <style>
+    body {
+      background: #090d16;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(16px);
+      padding: 2.5rem;
+      border-radius: 24px;
+      text-align: center;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid rgba(16, 185, 129, 0.1);
+      border-top: 4px solid #10b981;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1.5rem auto;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+    p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 1.5rem;
+    }
+    .badge {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 0.4rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-block;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="spinner"></div>
+    <div class="badge">Đang khôi phục</div>
+    <h1 style="margin-top: 1rem;">Đang tải lại file từ Telegram...</h1>
+    <p>File này đã tạm ẩn để làm trống bộ nhớ Google Drive. Hệ thống đang tự động khôi phục lại từ Telegram. Vui lòng giữ nguyên cửa sổ này, file sẽ tự động tải về sau vài giây...</p>
+    <div style="font-size: 0.8rem; color: #64748b;">Trang tự động reload sau mỗi 5 giây</div>
+  </div>
+</body>
+</html>
+      `);
+    } catch (e: any) {
+      res.status(500).send("Internal Server Error: " + e.message);
+    }
+  });
+
+  // ─── Settings ─────────────────────────────────────────────
+  app.get("/api/settings/maintenance", async (req, res) => {
+    const value = await storage.getSetting("maintenance");
+    res.json({ enabled: value === "true" });
+  });
+
+  app.post("/api/settings/maintenance", requireAdmin, writeLimiter, async (req, res) => {
+    const { enabled } = req.body;
+    await storage.setSetting("maintenance", enabled ? "true" : "false");
+    cache.invalidate("maintenance");
+    res.json({ success: true });
+  });
+
+  // Servers (for maintenance page)
+  app.get("/api/settings/servers", async (_req, res) => {
+    const raw = await storage.getSetting("servers");
+    res.json(raw ? JSON.parse(raw) : []);
+  });
+
+  app.post("/api/settings/servers", requireAdmin, writeLimiter, async (req, res) => {
+    const { name, url } = req.body;
+    if (!name || !url) return res.status(400).json({ message: "name and url are required" });
+    const raw = await storage.getSetting("servers");
+    const servers: { id: string; name: string; url: string }[] = raw ? JSON.parse(raw) : [];
+    const newServer = { id: Date.now().toString(), name: sanitizeString(name, 100), url: sanitizeString(url, 500) };
+    servers.push(newServer);
+    await storage.setSetting("servers", JSON.stringify(servers));
+    res.status(201).json(newServer);
+  });
+
+  app.delete("/api/settings/servers/:id", requireAdmin, async (req, res) => {
+    const raw = await storage.getSetting("servers");
+    const servers: { id: string; name: string; url: string }[] = raw ? JSON.parse(raw) : [];
+    const filtered = servers.filter((s) => s.id !== req.params.id);
+    await storage.setSetting("servers", JSON.stringify(filtered));
+    res.status(204).send();
+  });
+
+  // ─── Categories API (cached) ──────────────────────────────
+  app.get("/api/categories", async (_req, res) => {
+    const cached = cache.get<any[]>(CacheKeys.categories);
+    if (cached) return res.json(cached);
+
+    const categories = await storage.getCategories();
+    cache.set(CacheKeys.categories, categories, CacheTTL.STATIC);
+    res.json(categories);
+  });
+
+  // ─── Contributions API ────────────────────────────────────
+  app.post("/api/contributions", requireAuth, writeLimiter, async (req, res) => {
+    try {
+      const data = insertContributionSchema.parse(sanitizeObject(req.body));
+      const contribution = await storage.createContribution({ ...data, userId: (req.user as any).id });
+      res.status(201).json(contribution);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/contributions", requireAuth, async (req, res) => {
+    if ((req.user as any).role === "ADMIN") {
+      const all = await storage.getContributions();
+      res.json(all);
+    } else {
+      const userContribs = await storage.getUserContributions((req.user as any).id);
+      res.json(userContribs);
+    }
+  });
+
+  app.patch("/api/contributions/:id/status", requireAdmin, writeLimiter, async (req, res) => {
+    const id = parseInt(req.params.id as string);
+    const { status, adminNotes } = req.body;
+    if (!["PENDING", "APPROVED", "REJECTED"].includes(status)) {
+      return res.status(400).json({ message: "Invalid status" });
+    }
+    const updated = await storage.updateContributionStatus(id, status, sanitizeString(adminNotes, 2000));
+    if (!updated) return res.status(404).json({ message: "Not found" });
+    res.json(updated);
+  });
+
+  // ─── Comments API (requires auth now) ─────────────────────
+  app.get("/api/comments/:type/:id", async (req, res) => {
+    const type = req.params.type as string;
+    const id = req.params.id as string;
+    if (!["MOD", "FUSION"].includes(type)) {
+      return res.status(400).json({ message: "Invalid entity type" });
+    }
+    const comments = await storage.getComments(type, parseInt(id));
+    res.json(comments);
+  });
+
+  app.post("/api/comments", requireAuth, writeLimiter, async (req, res) => {
+    try {
+      const sanitized = sanitizeObject(req.body);
+      const data = insertCommentSchema.parse(sanitized);
+      const comment = await storage.createComment(data);
+      res.status(201).json(comment);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/categories", requireAdmin, writeLimiter, async (req, res) => {
+    const cat = await storage.createCategory(sanitizeObject(req.body));
+    cache.invalidate("categories");
+    res.json(cat);
+  });
+
+  app.patch("/api/categories/:id", requireAdmin, writeLimiter, async (req, res) => {
+    const updated = await storage.updateCategory(Number(req.params.id), sanitizeObject(req.body));
+    if (!updated) return res.status(404).json({ message: "Category not found" });
+    cache.invalidate("categories");
+    res.json(updated);
+  });
+
+  app.delete("/api/categories/:id", requireAdmin, async (req, res) => {
+    await storage.deleteCategory(Number(req.params.id));
+    cache.invalidate("categories");
+    res.status(204).send();
+  });
+
+  // Category Items
+  app.get("/api/categories/:id/items", async (req, res) => {
+    const catId = Number(req.params.id);
+    const cacheKey = CacheKeys.categoryItems(catId);
+    const cached = cache.get<any[]>(cacheKey);
+    if (cached) return res.json(cached);
+
+    const items = await storage.getCategoryItems(catId);
+    cache.set(cacheKey, items, CacheTTL.STATIC);
+    res.json(items);
+  });
+
+  app.post("/api/categories/:id/items", requireAdmin, writeLimiter, async (req, res) => {
+    const item = await storage.createCategoryItem(sanitizeObject({ ...req.body, categoryId: Number(req.params.id) }));
+    cache.invalidate("categories");
+    res.status(201).json(item);
+  });
+
+  app.patch("/api/categories/:id/items/:itemId", requireAdmin, writeLimiter, async (req, res) => {
+    const updated = await storage.updateCategoryItem(Number(req.params.itemId), sanitizeObject(req.body));
+    if (!updated) return res.status(404).json({ message: "Item not found" });
+    cache.invalidate("categories");
+    res.json(updated);
+  });
+
+  app.delete("/api/categories/:id/items/:itemId", requireAdmin, async (req, res) => {
+    await storage.deleteCategoryItem(Number(req.params.itemId));
+    cache.invalidate("categories");
+    res.status(204).send();
+  });
+
+  // ─── Upload single file ────────────────────────────────────
+  app.post(
+    "/api/upload",
+    requireAdmin,
+    uploadLimiter,
+    upload.single("file"),
+    (req, res) => {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Return a serving URL instead of base64 to avoid memory issues
+      const url = `/api/uploads/${req.file.filename}`;
+
+      logger.info("File uploaded", {
+        userId: (req.user as any)?.id,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        filename: req.file.filename,
+      });
+
+      res.status(201).json({ url });
+    },
+  );
+
+  // ─── Upload multiple (up to 10 images) ────────────────────
+  app.post(
+    "/api/upload-multiple",
+    requireAdmin,
+    uploadLimiter,
+    upload.array("files", 10),
+    (req, res) => {
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ message: "Không có file nào được upload" });
+      }
+
+      // Return serving URLs instead of base64
+      const urls: string[] = files.map(file => `/api/uploads/${file.filename}`);
+
+      logger.info(`${files.length} files uploaded`, {
+        userId: (req.user as any)?.id,
+        count: files.length,
+        filenames: files.map(f => f.filename),
+      });
+
+      res.status(201).json({ urls });
+    },
+  );
+
+  // ─── Multer error handler ─────────────────────────────────
+  app.use((err: any, _req: any, res: any, next: any) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ message: "File quá lớn. Tối đa 10MB mỗi file." });
+      }
+      if (err.code === "LIMIT_FILE_COUNT") {
+        return res.status(400).json({ message: "Quá nhiều file. Tối đa 10 file." });
+      }
+      if (err.code === "LIMIT_UNEXPECTED_FILE") {
+        return res.status(400).json({ message: "Field upload không hợp lệ." });
+      }
+      return res.status(400).json({ message: `Upload error: ${err.message}` });
+    }
+    if (err && err.message && err.message.includes("not allowed")) {
+      return res.status(400).json({ message: err.message });
+    }
+    next(err);
+  });
+
+  // ─── WebSocket for real-time online count ─────────────────
+  const activeSessions = new Map<string, number>();
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws/online" });
+  setWSS(wss); // Connect broadcast module
+
+  function getOnlineCount(): number {
+    const now = Date.now();
+    activeSessions.forEach((time, key) => {
+      if (now - time > 30000) {
+        activeSessions.delete(key);
+      }
+    });
+    return Math.max(1, activeSessions.size);
+  }
+
+  function broadcastOnlineCount() {
+    const count = getOnlineCount();
+    const message = JSON.stringify({ type: "online_count", count });
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    });
+  }
+
+  wss.on("connection", (ws) => {
+    let sessionId: string | null = null;
+    let lastMessageTime = 0;
+
+    ws.on("message", (raw) => {
+      const now = Date.now();
+      // Rate limit: max 1 message per second per connection
+      if (now - lastMessageTime < 1000) return;
+      lastMessageTime = now;
+
+      try {
+        const data = JSON.parse(raw.toString());
+        if (data.type === "ping" && data.id) {
+          sessionId = sanitizeString(data.id, 64);
+          const prevCount = getOnlineCount();
+          activeSessions.set(sessionId, Date.now());
+          const newCount = getOnlineCount();
+          if (newCount !== prevCount) {
+            broadcastOnlineCount();
+          } else {
+            // Just reply to this client with current count
+            ws.send(JSON.stringify({ type: "online_count", count: newCount }));
+          }
+        }
+      } catch { }
+    });
+
+    ws.on("close", () => {
+      if (sessionId) {
+        activeSessions.delete(sessionId);
+        broadcastOnlineCount();
+      }
+    });
+  });
+
+  // Keep the HTTP fallback endpoint for compatibility
+  app.post("/api/online/ping", (req, res) => {
+    const { id } = req.body;
+    if (id && typeof id === "string") {
+      activeSessions.set(sanitizeString(id, 64), Date.now());
+    }
+    res.json({ count: getOnlineCount() });
+  });
+
+  await seedDatabase();
+
+  // ─── Mods API (cached) ────────────────────────────────────
+  app.get(api.mods.list.path, async (req, res) => {
+    const page = req.query.page ? parseInt(req.query.page as string, 10) : undefined;
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : undefined;
+
+    if (page && limit) {
+      const cacheKey = `mods:list:p${page}:l${limit}`;
+      const cached = cache.get<{ data: any[], total: number }>(cacheKey);
+      if (cached) return res.json(cached);
+
+      const result = await storage.getMods(page, limit);
+      cache.set(cacheKey, result, CacheTTL.STATIC);
+      return res.json(result);
+    }
+
+    const cached = cache.get<any[]>(CacheKeys.modsList);
+    if (cached) return res.json(cached);
+
+    const result = await storage.getMods();
+    cache.set(CacheKeys.modsList, result.data, CacheTTL.STATIC);
+    res.json(result.data);
+  });
+
+  app.get(api.mods.get.path, async (req, res) => {
+    const id = Number(req.params.id);
+    const cacheKey = CacheKeys.mod(id);
+    const cached = cache.get<any>(cacheKey);
+    if (cached) return res.json(cached);
+
+    const row = await storage.getMod(id);
+    if (!row) return res.status(404).json({ message: "Mod not found" });
+    cache.set(cacheKey, row, CacheTTL.ITEM);
+    res.json(row);
+  });
+
+  app.post(api.mods.create.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.mods.create.input.parse(sanitizeObject(req.body));
+      const created = await storage.createMod(input);
+      cache.invalidate("mods");
+      cache.invalidate("search");
+      cache.invalidate("notifications");
+      broadcastNewContent("mod", created.id, created.title, created.imageUrl ?? undefined);
+      res.status(201).json(created);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.put(api.mods.update.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.mods.update.input.parse(sanitizeObject(req.body));
+      const updated = await storage.updateMod(Number(req.params.id), input);
+      if (!updated) return res.status(404).json({ message: "Mod not found" });
+      cache.invalidate("mods");
+      cache.invalidate("search");
+      broadcastContentChange("mod", "update", updated.id, updated.title);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      return res.status(404).json({ message: "Mod not found" });
+    }
+  });
+
+  app.delete(api.mods.delete.path, requireAdmin, async (req, res) => {
+    await storage.deleteMod(Number(req.params.id));
+    cache.invalidate("mods");
+    cache.invalidate("search");
+    cache.invalidate("notifications");
+    broadcastContentChange("mod", "delete", Number(req.params.id), "");
+    res.status(204).send();
+  });
+
+  // ─── Fusions API (cached) ────────────────────────────────
+  app.get(api.fusions.list.path, async (req, res) => {
+    const page = req.query.page ? parseInt(req.query.page as string, 10) : undefined;
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : undefined;
+
+    if (page && limit) {
+      const cacheKey = `fusions:list:p${page}:l${limit}`;
+      const cached = cache.get<{ data: any[], total: number }>(cacheKey);
+      if (cached) return res.json(cached);
+
+      const result = await storage.getFusions(page, limit);
+      cache.set(cacheKey, result, CacheTTL.STATIC);
+      return res.json(result);
+    }
+
+    const cached = cache.get<any[]>(CacheKeys.fusionsList);
+    if (cached) return res.json(cached);
+
+    const result = await storage.getFusions();
+    cache.set(CacheKeys.fusionsList, result.data, CacheTTL.STATIC);
+    res.json(result.data);
+  });
+
+  app.get(api.fusions.get.path, async (req, res) => {
+    const id = Number(req.params.id);
+    const cacheKey = CacheKeys.fusion(id);
+    const cached = cache.get<any>(cacheKey);
+    if (cached) return res.json(cached);
+
+    const row = await storage.getFusion(id);
+    if (!row) return res.status(404).json({ message: "Fusion not found" });
+    cache.set(cacheKey, row, CacheTTL.ITEM);
+    res.json(row);
+  });
+
+  app.post(api.fusions.create.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.fusions.create.input.parse(sanitizeObject(req.body));
+      const created = await storage.createFusion(input);
+      cache.invalidate("fusions");
+      cache.invalidate("search");
+      cache.invalidate("notifications");
+      broadcastNewContent("fusion", created.id, created.name, created.imageUrl ?? undefined);
+      res.status(201).json(created);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.put(api.fusions.update.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.fusions.update.input.parse(sanitizeObject(req.body));
+      const updated = await storage.updateFusion(Number(req.params.id), input);
+      if (!updated)
+        return res.status(404).json({ message: "Fusion not found" });
+      cache.invalidate("fusions");
+      cache.invalidate("search");
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      return res.status(404).json({ message: "Fusion not found" });
+    }
+  });
+
+  app.delete(api.fusions.delete.path, requireAdmin, async (req, res) => {
+    await storage.deleteFusion(Number(req.params.id));
+    cache.invalidate("fusions");
+    cache.invalidate("search");
+    cache.invalidate("notifications");
+    broadcastContentChange("fusion", "delete", Number(req.params.id), "");
+    res.status(204).send();
+  });
+
+  // ─── Videos API (cached) ─────────────────────────────────
+  app.get(api.videos.list.path, async (_req, res) => {
+    const cached = cache.get<any[]>(CacheKeys.videosList);
+    if (cached) return res.json(cached);
+
+    const rows = await storage.getVideos();
+    cache.set(CacheKeys.videosList, rows, CacheTTL.STATIC);
+    res.json(rows);
+  });
+
+  app.post(api.videos.create.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.videos.create.input.parse(sanitizeObject(req.body));
+      const created = await storage.createVideo(input);
+      cache.invalidate("videos");
+      cache.invalidate("search");
+      broadcastNewContent("video", created.id, created.title, created.thumbnailUrl ?? undefined);
+      res.status(201).json(created);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.put(api.videos.update.path, requireAdmin, writeLimiter, async (req, res) => {
+    try {
+      const input = api.videos.update.input.parse(sanitizeObject(req.body));
+      const updated = await storage.updateVideo(Number(req.params.id), input);
+      if (!updated)
+        return res.status(404).json({ message: "Video not found" });
+      cache.invalidate("videos");
+      cache.invalidate("search");
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      return res.status(404).json({ message: "Video not found" });
+    }
+  });
+
+  app.delete(api.videos.delete.path, requireAdmin, async (req, res) => {
+    await storage.deleteVideo(Number(req.params.id));
+    cache.invalidate("videos");
+    cache.invalidate("search");
+    broadcastContentChange("video", "delete", Number(req.params.id), "");
+    res.status(204).send();
+  });
+
+  // ─── Channel Monitor Routes ────────────────────────────────────────
+
+  app.get("/api/channel-monitor/config", requireAdmin, async (_req, res) => {
+    const enabled = (await storage.getSetting("channel_monitor_enabled")) === "true";
+    const channelUrlsStr = (await storage.getSetting("channel_monitor_urls")) || "[]";
+    let channelUrls: string[] = [];
+    try {
+      channelUrls = JSON.parse(channelUrlsStr);
+    } catch { }
+    const lastCheckedAt = (await storage.getSetting("channel_monitor_last_checked_at")) || null;
+    res.json({ enabled, channelUrls, lastCheckedAt });
+  });
+
+  app.post("/api/channel-monitor/config", requireAdmin, writeLimiter, async (req, res) => {
+    const { enabled, channelUrls } = req.body;
+    if (typeof enabled !== "undefined") {
+      await storage.setSetting("channel_monitor_enabled", enabled ? "true" : "false");
+    }
+    if (Array.isArray(channelUrls)) {
+      await storage.setSetting("channel_monitor_urls", JSON.stringify(channelUrls));
+    }
+    res.json({ success: true });
+  });
+
+  app.post("/api/channel-monitor/run-now", requireAdmin, async (_req, res) => {
+    // Run in background, respond immediately
+    res.json({ success: true, message: "Đang chạy kiểm tra kênh..." });
+    runChannelMonitor().catch(err => {
+      logger.error("Manual channel monitor run failed", { error: err.message });
+    });
+  });
+
+  app.post("/api/channel-monitor/analyze-latest", requireAdmin, async (req, res) => {
+    const { channelUrl } = req.body;
+    if (!channelUrl || typeof channelUrl !== "string") {
+      return res.status(400).json({ error: "channelUrl is required" });
+    }
+    // Run in background, respond immediately
+    res.json({ success: true, message: "Đang phân tích video mới nhất..." });
+    analyzeLatestVideo(channelUrl).catch(err => {
+      logger.error("Manual analyze latest failed", { error: err.message });
+    });
+  });
+
+  app.get("/api/channel-monitor/logs", requireAdmin, async (_req, res) => {
+    res.json(getMonitorLogs());
+  });
+
+  return httpServer;
+}

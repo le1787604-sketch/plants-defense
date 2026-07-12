@@ -1,49 +1,35 @@
-# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-
-# compiled output
-dist
-tmp
-out-tsc
-*.tsbuildinfo
-.expo
-.expo-shared
-
-# dependencies
 node_modules
-
-# IDEs and editors
-/.idea
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-
-# IDE - VSCode
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-
-# misc
-/.sass-cache
-/connect.lock
-/coverage
-/libpeerconnection.log
-npm-debug.log
-yarn-error.log
-testem.log
-/typings
-
-# System Files
+dist
 .DS_Store
-Thumbs.db
+server/public
+vite.config.ts.*
+*.tar.gz
+server_error.log
 
-.cursor/rules/nx-rules.mdc
-.github/instructions/nx.instructions.md
+# Bảo mật: KHÔNG push lên GitHub
+.env
+.env.local
+.env.production
 
-# Replit
-.cache/
+# SQLite database (chứa dữ liệu người dùng)
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+logs/
+*.log
+
+# pnpm store cache (QUAN TRỌNG: không push cái này!)
 .local/
+.config/
+
+# File debug / test không cần thiết
+*.json
+!package.json
+!tsconfig.json
+!components.json
+
+# Thư mục không cần thiết
+attached_assets/
+unzipped_source/

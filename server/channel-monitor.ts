@@ -1,0 +1,544 @@
+/**
+ * Channel Monitor Module
+ * Automatically checks configured YouTube/Bilibili channels for new videos.
+ * Runs daily at 5:00 AM (Vietnam time, UTC+7 → 22:00 UTC previous day).
+ * If a new video is found: fetches thumbnail, translates title + description,
+ * analyzes fusion info, and auto-publishes to the website.
+ */
+
+import youtubedl from "youtube-dl-exec";
+import { logger } from "./logger";
+import { storage } from "./storage";
+import { addBotLog } from "./bot-logger";
+import { parseWithAI, AIConfig } from "./ai";
+import { cache } from "./cache";
+import { broadcastNewContent } from "./broadcast";
+import https from "https";
+import http from "http";
+import path from "path";
+import fs from "fs";
+
+export interface ChannelMonitorConfig {
+  enabled: boolean;
+  channelUrls: string[];
+  lastCheckedAt?: string;
+}
+
+export interface MonitorLog {
+  id: number;
+  timestamp: string;
+  message: string;
+  type: "info" | "success" | "error" | "warning";
+}
+
+const monitorLogs: MonitorLog[] = [];
+let monitorLogCounter = 1;
+
+function addMonitorLog(message: string, type: MonitorLog["type"] = "info") {
+  monitorLogs.unshift({
+    id: monitorLogCounter++,
+    timestamp: new Date().toISOString(),
+    message,
+    type,
+  });
+  if (monitorLogs.length > 150) monitorLogs.pop();
+  logger.info(`[ChannelMonitor] ${message}`);
+}
+
+export function getMonitorLogs() {
+  return monitorLogs;
+}
+
+async function getAIConfig(): Promise<AIConfig> {
+  const aiModel = await storage.getSetting("ai_model") || process.env.AI_MODEL || "gemini-2.0-flash";
+  const geminiKey = await storage.getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
+  const openaiKey = await storage.getSetting("openai_api_key") || process.env.OPENAI_API_KEY || "";
+  return { model: aiModel, geminiKey, openaiKey };
+}
+
+/**
+ * Download thumbnail image from URL and save it locally
+ */
+async function downloadThumbnail(url: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const uploadDir = path.join(process.cwd(), "client/public/uploads");
+      if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+
+      const fileName = `monitor_${Date.now()}.jpg`;
+      const filePath = path.join(uploadDir, fileName);
+      const file = fs.createWriteStream(filePath);
+
+      const protocol = url.startsWith("https") ? https : http;
+      protocol.get(url, (response) => {
+        if (response.statusCode === 301 || response.statusCode === 302) {
+          // Follow redirect
+          const redirectUrl = response.headers.location!;
+          const rp = redirectUrl.startsWith("https") ? https : http;
+          rp.get(redirectUrl, (r2) => {
+            r2.pipe(file);
+            file.on("finish", () => {
+              file.close();
+              resolve(`/api/uploads/${fileName}`);
+            });
+          }).on("error", () => resolve(null));
+        } else {
+          response.pipe(file);
+          file.on("finish", () => {
+            file.close();
+            resolve(`/api/uploads/${fileName}`);
+          });
+        }
+      }).on("error", () => resolve(null));
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Normalize YouTube/Bilibili channel URL to videos tab
+ */
+function normalizeChannelUrl(url: string): string {
+  if (
+    (url.includes("youtube.com/@") || url.includes("youtube.com/c/") || url.includes("youtube.com/channel/")) &&
+    !url.includes("/videos") && !url.includes("/streams") && !url.includes("/shorts")
+  ) {
+    return url.replace(/\/?$/, "/videos");
+  }
+  return url;
+}
+
+/**
+ * Get the most recent video from the channel that was uploaded today (or yesterday Vietnam time)
+ */
+async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null> {
+  const normalizedUrl = normalizeChannelUrl(channelUrl);
+  addMonitorLog(`Đang kiểm tra kênh: ${channelUrl}`);
+
+  try {
+    const output = await youtubedl(normalizedUrl, {
+      dumpSingleJson: true,
+      noWarnings: true,
+      flatPlaylist: true,
+      playlistEnd: 5, // Only check the 5 most recent videos
+      ignoreErrors: true,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      extractorArgs: "bilibili:player_client=web",
+    }) as any;
+
+    if (!output) {
+      addMonitorLog("Không lấy được dữ liệu từ kênh.", "warning");
+      return null;
+    }
+
+    const items: any[] = Array.isArray(output)
+      ? output
+      : (output.entries || (output.title ? [output] : []));
+
+    if (items.length === 0) {
+      addMonitorLog("Không tìm thấy video nào trong kênh.", "warning");
+      return null;
+    }
+
+    // Get today's date in Vietnam time (UTC+7)
+    const now = new Date();
+    const vietnamOffset = 7 * 60 * 60 * 1000;
+    const vietnamDate = new Date(now.getTime() + vietnamOffset);
+    const todayStr = vietnamDate.toISOString().slice(0, 10).replace(/-/g, ""); // e.g. "20260615"
+
+    // Check if the latest video was uploaded today
+    let latest = items[0];
+    if (!latest.upload_date && latest.url) {
+      addMonitorLog(`[DEBUG] flatPlaylist thiếu thông tin, đang tải chi tiết video: ${latest.url}`, "info");
+      const fullInfo = await getFullVideoInfo(latest.url);
+      if (fullInfo) latest = fullInfo;
+    }
+    const uploadDate = latest?.upload_date || "";
+
+    addMonitorLog(`Video mới nhất: "${latest?.title}" — Ngày đăng: ${uploadDate}`);
+
+    if (uploadDate === todayStr) {
+      addMonitorLog(`Phát hiện video mới hôm nay: ${latest.title}`, "success");
+      return latest;
+    } else {
+      addMonitorLog(`Không có video mới hôm nay (video mới nhất: ${uploadDate}). Bỏ qua.`);
+      return null;
+    }
+  } catch (error: any) {
+    addMonitorLog(`Lỗi khi kiểm tra kênh: ${error.message}`, "error");
+    return null;
+  }
+}
+
+/**
+ * Get full video info including description from the video URL
+ */
+async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
+  try {
+    addMonitorLog(`Đang tải thông tin chi tiết video...`);
+    const output = await youtubedl(videoUrl, {
+      dumpSingleJson: true,
+      noWarnings: true,
+      skipDownload: true,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      extractorArgs: "bilibili:player_client=web",
+    }) as any;
+    return output || null;
+  } catch (error: any) {
+    addMonitorLog(`Lỗi khi lấy thông tin video: ${error.message}`, "error");
+    return null;
+  }
+}
+
+/**
+ * Use AI to translate and analyze the video content into fusion/mod info
+ */
+async function analyzeVideoWithAI(
+  aiConfig: AIConfig,
+  title: string,
+  description: string,
+  thumbnailUrl: string
+): Promise<any | null> {
+  const { GoogleGenAI } = await import("@google/genai");
+  const OpenAI = (await import("openai")).default;
+
+  const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion.
+
+Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili về game PvZ Fusion (thường bằng tiếng Trung):
+
+**Tiêu đề gốc:** ${title}
+**Mô tả gốc:** ${description}
+
+Hãy thực hiện các bước sau:
+1. Dịch tiêu đề sang tiếng Việt (tự nhiên, dễ hiểu cho game thủ Việt)
+2. Xác định đây là video giới thiệu NHÂN VẬT FUSION mới hay bản MOD
+3. Trích xuất thông tin và dịch mô tả sang tiếng Việt một cách dễ hiểu, thêm • ở đầu mỗi điểm quan trọng
+
+Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
+{
+  "translatedTitle": "Tên đã dịch sang tiếng Việt",
+  "type": "fusion" hoặc "mod",
+  "fusionType": "Plant" hoặc "Zombie" (chỉ khi type=fusion),
+  "originalName": "Tên gốc tiếng Trung hoặc tên nhân vật",
+  "recipe": "Công thức lai tạo (chỉ khi type=fusion, ví dụ: Hoa Hướng Dương + Cây Đậu)",
+  "ability": "Khả năng đặc biệt đã dịch sang tiếng Việt (chỉ khi type=fusion)",
+  "description": "Mô tả dễ hiểu bằng tiếng Việt với • ở đầu mỗi dòng",
+  "version": "Phiên bản nếu có, không thì để 1.0.0",
+  "changelog": "Thay đổi nếu là mod"
+}`;
+
+  try {
+    let textResult = "";
+
+    if (aiConfig.model.startsWith("gpt-")) {
+      const openai = new OpenAI({ apiKey: aiConfig.openaiKey });
+      const response = await openai.chat.completions.create({
+        model: aiConfig.model,
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+      });
+      textResult = response.choices[0]?.message?.content || "";
+    } else {
+      const genAI = new GoogleGenAI({ apiKey: aiConfig.geminiKey });
+      const response = await genAI.models.generateContent({
+        model: aiConfig.model,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        tools: [{ googleSearch: {} }] as any,
+      });
+      textResult = response.text?.trim() || "";
+    }
+
+    if (!textResult) return null;
+
+    let cleaned = textResult.trim();
+    if (cleaned.startsWith("```")) {
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+    }
+
+    return JSON.parse(cleaned);
+  } catch (error: any) {
+    addMonitorLog(`Lỗi AI phân tích video: ${error.message}`, "error");
+    return null;
+  }
+}
+
+/**
+ * Main function: check channel and publish if new video found
+ */
+export async function runChannelMonitor(): Promise<{ ran: boolean; message: string }> {
+  addMonitorLog("=== Bắt đầu kiểm tra kênh ===", "info");
+
+  const enabledStr = await storage.getSetting("channel_monitor_enabled");
+  if (enabledStr !== "true") {
+    addMonitorLog("Tính năng theo dõi kênh đang TẮT. Bỏ qua.", "warning");
+    return { ran: false, message: "Tính năng đang tắt" };
+  }
+
+  const channelUrlsStr = await storage.getSetting("channel_monitor_urls");
+  let channelUrls: string[] = [];
+  try {
+    channelUrls = JSON.parse(channelUrlsStr || "[]");
+  } catch { }
+
+  if (!channelUrls || channelUrls.length === 0) {
+    addMonitorLog("Chưa cấu hình link kênh nào. Bỏ qua.", "warning");
+    return { ran: false, message: "Chưa cấu hình link kênh" };
+  }
+
+  const historyStr = await storage.getSetting("channel_monitor_history");
+  let history: string[] = [];
+  try {
+    history = JSON.parse(historyStr || "[]");
+  } catch { }
+
+  const aiConfig = await getAIConfig();
+  await storage.setSetting("channel_monitor_last_checked_at", new Date().toISOString());
+
+  let ranAny = false;
+  let lastMessage = "Hoàn tất";
+
+  for (let i = 0; i < channelUrls.length; i++) {
+    const channelUrl = channelUrls[i];
+    if (!channelUrl.trim()) continue;
+
+    if (i > 0) {
+      addMonitorLog("Đang chờ 30 giây để tránh quá tải AI...", "info");
+      await new Promise(r => setTimeout(r, 30000));
+    }
+
+    // Step 1: Get latest video
+    const latestVideo = await getLatestVideoFromChannel(channelUrl);
+
+    if (!latestVideo) {
+      addMonitorLog(`Không có video mới hôm nay trên kênh này.`, "info");
+      continue;
+    }
+
+    const videoId = latestVideo.id || latestVideo.url || latestVideo.webpage_url || "";
+
+    // Step 2: Check if already processed (deduplication)
+    if (videoId && history.includes(videoId)) {
+      addMonitorLog(`Video này đã bị trùng lắp với nội dung đã đăng trước đó (ID đã xử lý). Bỏ qua.`, "info");
+      continue;
+    }
+
+    // Step 3: Get full video info (with description)
+    const videoUrl = latestVideo.url || latestVideo.webpage_url || "";
+    let fullInfo = videoUrl ? await getFullVideoInfo(videoUrl) : null;
+    if (!fullInfo) fullInfo = latestVideo; // fallback to flat playlist data
+
+    const title = fullInfo.title || latestVideo.title || "Unknown";
+    const description = fullInfo.description || "";
+    const rawThumbnail = fullInfo.thumbnail || latestVideo.thumbnail || (fullInfo.thumbnails?.[0]?.url) || "";
+
+    addMonitorLog(`Tiêu đề gốc: ${title}`);
+    addMonitorLog(`Đang phân tích nội dung và dịch sang tiếng Việt...`);
+
+    // Step 4: AI analyze + translate
+    const analyzed = await analyzeVideoWithAI(aiConfig, title, description, rawThumbnail);
+
+    if (!analyzed) {
+      addMonitorLog("AI không thể phân tích video. Thử lại vào lần sau.", "error");
+      continue;
+    }
+
+    addMonitorLog(`Tiêu đề đã dịch: ${analyzed.translatedTitle}`, "success");
+
+    // Step 5: Download thumbnail
+    let imageUrl = "";
+    if (rawThumbnail) {
+      addMonitorLog("Đang tải ảnh thumbnail...");
+      imageUrl = (await downloadThumbnail(rawThumbnail)) || rawThumbnail;
+    }
+
+    // Step 6: Publish to website
+    addMonitorLog(`Đang đăng bài lên web (loại: ${analyzed.type})...`);
+
+    try {
+      if (analyzed.type === "fusion") {
+        const fusion = await storage.createFusion({
+          name: analyzed.translatedTitle || analyzed.originalName || title,
+          type: (analyzed.fusionType as "Plant" | "Zombie") || "Plant",
+          recipe: analyzed.recipe || "Chưa rõ",
+          ability: analyzed.ability || analyzed.description || "Chưa rõ",
+          imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+          fileUrl: null,
+          videoUrl: videoUrl || null,
+        });
+        cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
+        broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);
+        addMonitorLog(`Đã đăng thành công: Fusion "${fusion.name}" (ID: ${fusion.id})`, "success");
+      } else {
+        const mod = await storage.createMod({
+          title: analyzed.translatedTitle || title,
+          version: analyzed.version || "1.0.0",
+          description: analyzed.description || "",
+          changelog: analyzed.changelog || null,
+          imageUrl: imageUrl || `https://placehold.co/1200x630/1F2937/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+          fileUrl: "#",
+        });
+        cache.invalidate("mods"); cache.invalidate("search"); cache.invalidate("notifications");
+        broadcastNewContent("mod", mod.id, mod.title, mod.imageUrl ?? undefined);
+        addMonitorLog(`Đã đăng thành công: Mod "${mod.title}" (ID: ${mod.id})`, "success");
+      }
+
+      // Record history
+      if (videoId) {
+        history.push(videoId);
+        if (history.length > 200) history = history.slice(-200);
+        await storage.setSetting("channel_monitor_history", JSON.stringify(history));
+      }
+      
+      ranAny = true;
+      lastMessage = `Đã đăng: ${analyzed.translatedTitle || title}`;
+
+    } catch (error: any) {
+      addMonitorLog(`Lỗi khi đăng bài: ${error.message}`, "error");
+    }
+  }
+  
+  addMonitorLog("=== Hoàn tất quá trình kiểm tra! ===", "success");
+  return { ran: ranAny, message: lastMessage };
+}
+
+/**
+ * Manually analyze the latest video from a channel (regardless of date)
+ */
+export async function analyzeLatestVideo(channelUrl: string): Promise<{ success: boolean; message: string }> {
+  addMonitorLog(`=== Bắt đầu phân tích thủ công: ${channelUrl} ===`, "info");
+
+  const normalizedUrl = normalizeChannelUrl(channelUrl);
+  const aiConfig = await getAIConfig();
+
+  try {
+    // Fetch latest video (no date filter)
+    addMonitorLog("Đang lấy danh sách video mới nhất...", "info");
+    const output = await youtubedl(normalizedUrl, {
+      dumpSingleJson: true,
+      noWarnings: true,
+      flatPlaylist: true,
+      playlistEnd: 1,
+      ignoreErrors: true,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      extractorArgs: "bilibili:player_client=web",
+    }) as any;
+
+    if (!output) {
+      addMonitorLog("Không lấy được dữ liệu từ kênh.", "error");
+      return { success: false, message: "Không lấy được dữ liệu từ kênh" };
+    }
+
+    const items: any[] = Array.isArray(output)
+      ? output
+      : (output.entries || (output.title ? [output] : []));
+
+    if (items.length === 0) {
+      addMonitorLog("Không tìm thấy video nào.", "warning");
+      return { success: false, message: "Không tìm thấy video nào" };
+    }
+
+    let latest = items[0];
+
+    // Get full details if needed
+    if ((!latest.title || !latest.upload_date) && latest.url) {
+      addMonitorLog(`Đang tải thông tin chi tiết: ${latest.url}`, "info");
+      const fullInfo = await getFullVideoInfo(latest.url);
+      if (fullInfo) latest = fullInfo;
+    }
+
+    const title = latest.title || "Unknown";
+    const description = latest.description || "";
+    const rawThumbnail = latest.thumbnail || (latest.thumbnails?.[0]?.url) || "";
+    const videoUrl = latest.webpage_url || latest.url || "";
+
+    addMonitorLog(`Video mới nhất: "${title}"`, "success");
+    addMonitorLog("Đang phân tích và dịch sang tiếng Việt bằng AI...", "info");
+
+    // AI Analysis
+    const analyzed = await analyzeVideoWithAI(aiConfig, title, description, rawThumbnail);
+
+    if (!analyzed) {
+      addMonitorLog("AI không thể phân tích video.", "error");
+      return { success: false, message: "AI phân tích thất bại" };
+    }
+
+    addMonitorLog(`Tiêu đề đã dịch: ${analyzed.translatedTitle}`, "success");
+
+    // Download thumbnail
+    let imageUrl = "";
+    if (rawThumbnail) {
+      addMonitorLog("Đang tải ảnh thumbnail...", "info");
+      imageUrl = (await downloadThumbnail(rawThumbnail)) || rawThumbnail;
+    }
+
+    // Publish to website
+    addMonitorLog(`Đang đăng bài lên web (loại: ${analyzed.type})...`, "info");
+
+    if (analyzed.type === "fusion") {
+      const fusion = await storage.createFusion({
+        name: analyzed.translatedTitle || analyzed.originalName || title,
+        type: (analyzed.fusionType as "Plant" | "Zombie") || "Plant",
+        recipe: analyzed.recipe || "Chưa rõ",
+        ability: analyzed.ability || analyzed.description || "Chưa rõ",
+        imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+        fileUrl: null,
+        videoUrl: videoUrl || null,
+      });
+      cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
+      broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);
+      addMonitorLog(`✅ Đã đăng thành công: Fusion "${fusion.name}" (ID: ${fusion.id})`, "success");
+      return { success: true, message: `Đã đăng Fusion: ${fusion.name}` };
+    } else {
+      const mod = await storage.createMod({
+        title: analyzed.translatedTitle || title,
+        version: analyzed.version || "1.0.0",
+        description: analyzed.description || "",
+        changelog: analyzed.changelog || null,
+        imageUrl: imageUrl || `https://placehold.co/1200x630/1F2937/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+        fileUrl: "#",
+      });
+      cache.invalidate("mods"); cache.invalidate("search"); cache.invalidate("notifications");
+      broadcastNewContent("mod", mod.id, mod.title, mod.imageUrl ?? undefined);
+      addMonitorLog(`✅ Đã đăng thành công: Mod "${mod.title}" (ID: ${mod.id})`, "success");
+      return { success: true, message: `Đã đăng Mod: ${mod.title}` };
+    }
+  } catch (error: any) {
+    addMonitorLog(`Lỗi khi phân tích thủ công: ${error.message}`, "error");
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Setup the daily cron job at 5:00 AM Vietnam time (22:00 UTC)
+ */
+export function startChannelMonitorScheduler() {
+  logger.info("Channel Monitor Scheduler started (runs at 5:00 AM Vietnam time daily)");
+
+  function scheduleNextRun() {
+    const now = new Date();
+    // Vietnam is UTC+7; 5:00 AM VN = 22:00 UTC previous day
+    const nextRun = new Date();
+    nextRun.setUTCHours(22, 0, 0, 0); // 22:00 UTC = 05:00 VN
+    if (nextRun <= now) {
+      nextRun.setUTCDate(nextRun.getUTCDate() + 1);
+    }
+    const msUntilNextRun = nextRun.getTime() - now.getTime();
+    const hoursUntil = Math.round(msUntilNextRun / 1000 / 60 / 60 * 10) / 10;
+    logger.info(`Channel Monitor: next run in ${hoursUntil}h (at ${nextRun.toISOString()})`);
+
+    setTimeout(async () => {
+      try {
+        await runChannelMonitor();
+      } catch (err: any) {
+        logger.error("Channel Monitor scheduler error", { error: err.message });
+      }
+      scheduleNextRun(); // Schedule next day
+    }, msUntilNextRun);
+  }
+
+  scheduleNextRun();
+}

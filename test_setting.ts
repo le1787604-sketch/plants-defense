@@ -1,0 +1,1 @@
+import { db } from './server/db'; import { settings } from '@shared/schema'; import { eq } from 'drizzle-orm'; db.update(settings).set({ value: 'true' }).where(eq(settings.key, 'channel_monitor_enabled')).then(() => console.log('UPDATED TO TRUE')).then(() => process.exit(0));

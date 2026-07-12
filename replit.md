@@ -1,96 +1,76 @@
-# Workspace
+# PvZ Fusion Hub
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+PvZ Fusion Hub is a full-stack web application for managing and browsing Plants vs Zombies fusion mods. It serves as a content hub where users can explore mod releases, browse a "FusionDex" of fusion recipes, watch curated YouTube videos, and where admins can manage all content through an admin panel. The app supports Vietnamese and English languages.
 
-## Stack
+## User Preferences
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+Preferred communication style: Simple, everyday language.
 
-## Structure
+## System Architecture
 
-```text
-artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
-```
+### Frontend
 
-## TypeScript & Composite Projects
+- **Framework**: React 18 with TypeScript, built with Vite
+- **Routing**: Wouter (lightweight client-side router)
+- **State/Data Fetching**: TanStack React Query for server state management
+- **UI Components**: shadcn/ui (new-york style) built on Radix UI primitives
+- **Styling**: Tailwind CSS with a custom dark gaming theme using CSS variables. Custom fonts: Fredoka (display), Rubik (body), Press Start 2P (gaming accents)
+- **Forms**: React Hook Form with Zod resolvers for validation
+- **Internationalization**: Custom Zustand-based language store supporting Vietnamese (`vi`) and English (`en`)
+- **Path aliases**: `@/` maps to `client/src/`, `@shared/` maps to `shared/`
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+**Key pages**: Home, Mods, FusionDex, Videos, Admin, Login, 404
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+### Backend
 
-## Root Scripts
+- **Framework**: Express.js running on Node with TypeScript (via tsx)
+- **Authentication**: Passport.js with Local Strategy (email/password). Sessions stored in PostgreSQL via `connect-pg-simple`. Passwords hashed with bcryptjs. First user auto-gets ADMIN role.
+- **File uploads**: Multer for multipart/form-data handling. Upload endpoint at `POST /api/upload`
+- **API structure**: RESTful JSON API under `/api/` prefix. Route contracts defined in `shared/routes.ts` with Zod schemas for input validation and response typing
+- **Dev server**: Vite dev server runs as middleware in development; static files served from `dist/public` in production
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+### Shared Layer (`shared/`)
 
-## Packages
+- **`schema.ts`**: Drizzle ORM table definitions and Zod insert schemas. Tables: `users`, `mods`, `fusions`, `videos`
+- **`routes.ts`**: API contract definitions with method, path, input/output Zod schemas for type-safe client-server communication
 
-### `artifacts/api-server` (`@workspace/api-server`)
+### Database
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Database**: PostgreSQL (required, connection via `DATABASE_URL` env var)
+- **Session store**: PostgreSQL-backed sessions via `connect-pg-simple`
+- **Schema push**: `npm run db:push` uses drizzle-kit to push schema changes
+- **Migrations**: Output to `./migrations` directory
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+### Database Schema
 
-### `lib/db` (`@workspace/db`)
+| Table | Key Columns |
+|-------|------------|
+| `users` | id, email, password, role (ADMIN/USER), createdAt |
+| `mods` | id, title, version, description, changelog, imageUrl, fileUrl, createdAt |
+| `fusions` | id, name, type (Plant/Zombie), recipe, ability, imageUrl, fileUrl, videoUrl, createdAt |
+| `videos` | id, title, thumbnailUrl, youtubeUrl, description, createdAt |
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+### Build System
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
+- **Client**: Vite builds to `dist/public`
+- **Server**: esbuild bundles server code to `dist/index.cjs`, with strategic dependency bundling for faster cold starts
+- **Dev**: `npm run dev` runs both Vite HMR and Express via tsx
+- **Production**: `npm run build` then `npm start`
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+### Key Design Decisions
 
-### `lib/api-spec` (`@workspace/api-spec`)
+1. **Shared route contracts**: API contracts in `shared/routes.ts` ensure client and server stay in sync with typed paths, methods, and Zod schemas. Client hooks validate responses against these schemas.
+2. **Auto-registration of first user as admin**: The first user to sign up automatically gets the ADMIN role, simplifying initial setup.
+3. **Database seeding**: The server seeds sample mods and fusions on startup if the database is empty.
+4. **Dark-only theme**: No light mode toggle; the app uses a fixed dark gaming-inspired color palette.
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
+## External Dependencies
 
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- **PostgreSQL**: Required. Connection string via `DATABASE_URL` environment variable
+- **Session Secret**: `SESSION_SECRET` env var (falls back to a default in dev)
+- **Google Fonts**: Fredoka, Rubik, Press Start 2P, DM Sans, Fira Code, Geist Mono loaded via CDN
+- **YouTube**: Videos page links out to YouTube URLs (no embed API integration, just URL references)
+- **Replit Plugins**: `@replit/vite-plugin-runtime-error-modal`, `@replit/vite-plugin-cartographer`, `@replit/vite-plugin-dev-banner` used in development on Replit
