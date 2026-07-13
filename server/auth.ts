@@ -210,6 +210,10 @@ export function setupAuth(app: Express) {
             return res.status(200).json({ requires2FA: true, email: user.email });
           }
 
+          if (user.role === "ADMIN") {
+            res.cookie("admin_bypass", "true", { signed: true, maxAge: 30 * 24 * 60 * 60 * 1000, httpOnly: true });
+          }
+
           const { password: _, ...safeUser } = user;
           res.status(200).json(safeUser);
         });
@@ -257,6 +261,7 @@ export function setupAuth(app: Express) {
       httpOnly: true,
       sameSite: "strict",
     });
+    res.cookie("admin_bypass", "true", { signed: true, maxAge: 30 * 24 * 60 * 60 * 1000, httpOnly: true });
 
     const { password: _, ...safeUser } = user;
     res.status(200).json(safeUser);
@@ -287,6 +292,7 @@ export function setupAuth(app: Express) {
       if (err) return next(err);
       req.session.destroy(() => {
         res.clearCookie("pvz.sid");
+        res.clearCookie("admin_bypass");
         res.sendStatus(200);
       });
     });

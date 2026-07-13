@@ -97,13 +97,13 @@ function getClientIp(req: Request): string {
 }
 
 // ─── Auto-ban tracker ────────────────────────────────────────
-const violationTracker = new Map<string, { count: number; expiresAt: number }>();
+const violationTracker = new Map<string, { count: number; expiresAt: number; penaltyLevel: number }>();
 export const BANNED_CACHE = new Set<string>(); // Fast in-memory check for banned IPs
 
-async function banIpTemporarily(ip: string, reason: string) {
+export async function banIpPermanently(ip: string, reason: string) {
   if (BANNED_CACHE.has(ip)) return;
   BANNED_CACHE.add(ip);
-  logger.security(`AUTO-BAN triggered for IP: ${ip}. Reason: ${reason}`);
+  logger.security(`PERMANENT-BAN triggered for IP: ${ip}. Reason: ${reason}`);
   try {
     // Try to save to database for persistence
     await db.insert(bannedIps).values({
@@ -115,26 +115,14 @@ async function banIpTemporarily(ip: string, reason: string) {
   }
 }
 
-/**
- * Load all existing banned IPs from DB into in-memory cache on startup.
- * Ensures bans survive server restarts.
- */
-export async function warmBanCache() {
-  try {
-    const rows = await db.select({ ip: bannedIps.ip }).from(bannedIps);
-    rows.forEach(row => BANNED_CACHE.add(row.ip));
-    logger.info(`Ban cache warmed: ${rows.length} banned IPs loaded from DB`);
-  } catch (err) {
-    logger.error(`Failed to warm ban cache: ${err}`);
-  }
-}
-
 export function createRateLimiter(options: RateLimiterOptions) {
   const limiter = new SlidingWindowRateLimiter(options);
   const keyGen = options.keyGenerator || getClientIp;
   const message = options.message || "Too many requests, please try again later.";
 
   return (req: Request, res: Response, next: NextFunction) => {
+    // Admin bypass via signed cookie
+    if (req.signedCookies?.admin_bypass === "true") return next();
     if (options.skip?.(req)) return next();
 
     const ip = getClientIp(req);
@@ -157,19 +145,38 @@ export function createRateLimiter(options: RateLimiterOptions) {
     if (!result.allowed) {
       res.setHeader("Retry-After", Math.ceil(result.resetMs / 1000));
       
-      // Auto-ban logic
+      // Progressive Auto-ban logic
       if (options.autoBanThreshold && options.autoBanThreshold > 0) {
         const now = Date.now();
         let tracker = violationTracker.get(ip);
         if (!tracker || tracker.expiresAt < now) {
-          tracker = { count: 0, expiresAt: now + 5 * 60 * 1000 }; // 5 minute tracking window
+          tracker = { count: 0, expiresAt: now + 5 * 60 * 1000, penaltyLevel: tracker?.penaltyLevel || 0 }; 
         }
+        
+        // If IP is currently serving a temporary penalty, block them
+        if (tracker.penaltyLevel > 0 && tracker.expiresAt > now && tracker.count >= options.autoBanThreshold) {
+            const minutes = Math.ceil((tracker.expiresAt - now) / 60000);
+            return res.status(403).json({ message: `Truy cập bị chặn. Vui lòng chờ ${minutes} phút trước khi thử lại.` });
+        }
+
         tracker.count++;
         violationTracker.set(ip, tracker);
 
         if (tracker.count >= options.autoBanThreshold) {
-          banIpTemporarily(ip, "Spamming requests excessively");
-          return res.status(403).json({ message: "IP của bạn đã bị cấm do spam liên tục." });
+          tracker.penaltyLevel++;
+          
+          if (tracker.penaltyLevel === 1) {
+             tracker.expiresAt = now + 5 * 60 * 1000; // 5 mins
+             logger.security(`IP Temp Ban (5m): ${ip}`);
+             return res.status(403).json({ message: "CẢNH CÁO LẦN 1: IP của bạn bị khóa 5 phút do spam liên tục." });
+          } else if (tracker.penaltyLevel === 2) {
+             tracker.expiresAt = now + 10 * 60 * 1000; // 10 mins
+             logger.security(`IP Temp Ban (10m): ${ip}`);
+             return res.status(403).json({ message: "CẢNH CÁO NẶNG: IP của bạn bị khóa 10 phút. Lần vi phạm tiếp theo sẽ bị ban vĩnh viễn." });
+          } else {
+             banIpPermanently(ip, "Spamming requests excessively");
+             return res.status(403).json({ message: "IP của bạn đã bị cấm vĩnh viễn." });
+          }
         }
       }
 

@@ -22,6 +22,8 @@ interface IpProfile {
   windowStart: number;
   /** Blocked until timestamp */
   blockedUntil: number;
+  /** Number of times blocked */
+  penaltyLevel: number;
   /** Paths accessed (for scanning detection) */
   recentPaths: Set<string>;
 }
@@ -65,6 +67,7 @@ function getOrCreateProfile(ip: string): IpProfile {
       recentHits: [],
       windowStart: now,
       blockedUntil: profile?.blockedUntil ?? 0,
+      penaltyLevel: profile?.penaltyLevel ?? 0,
       recentPaths: new Set(),
     };
     profiles.set(ip, profile);
@@ -78,6 +81,9 @@ function getOrCreateProfile(ip: string): IpProfile {
  */
 export function anomalyDetector() {
   return (req: Request, res: Response, next: NextFunction) => {
+    // Admin bypass
+    if (req.signedCookies?.admin_bypass === "true") return next();
+
     // Skip non-API routes and health checks
     if (!req.path.startsWith("/api")) return next();
     if (req.path === "/api/health") return next();
@@ -99,15 +105,25 @@ export function anomalyDetector() {
     profile.recentHits = profile.recentHits.filter(t => t > oneSecondAgo);
     profile.recentHits.push(now);
 
+    const applyPenalty = (reason: string) => {
+      profile.penaltyLevel++;
+      if (profile.penaltyLevel === 1) {
+        profile.blockedUntil = now + 5 * 60 * 1000;
+        logger.security(`Anomaly Temp Ban 5m: ${ip} - ${reason}`);
+      } else if (profile.penaltyLevel === 2) {
+        profile.blockedUntil = now + 10 * 60 * 1000;
+        logger.security(`Anomaly Temp Ban 10m: ${ip} - ${reason}`);
+      } else {
+        const { banIpPermanently } = require("./rate-limiter");
+        banIpPermanently(ip, reason);
+        profile.blockedUntil = now + 999999999;
+      }
+    };
+
     if (profile.recentHits.length > MAX_RPS) {
-      profile.blockedUntil = now + BLOCK_DURATION;
-      logger.security(`IP blocked for request rate spike: ${ip}`, {
-        ip,
-        rps: profile.recentHits.length,
-        blockDuration: BLOCK_DURATION,
-      });
+      applyPenalty(`Request rate spike: ${profile.recentHits.length} req/s`);
       return res.status(429).json({
-        message: `Tốc độ request quá cao (${profile.recentHits.length} req/s). IP bị chặn tạm thời 30 phút.`,
+        message: `Tốc độ request quá cao. IP bị chặn tạm thời.`,
       });
     }
 
@@ -121,23 +137,15 @@ export function anomalyDetector() {
 
         // Check for attack patterns — excessive 4xx errors
         if (profile.errorCount > MAX_ERRORS) {
-          profile.blockedUntil = Date.now() + BLOCK_DURATION;
-          logger.security(`IP blocked for excessive errors: ${ip}`, {
-            ip,
-            errorCount: profile.errorCount,
-            uniquePaths: profile.recentPaths.size,
-            blockDuration: BLOCK_DURATION,
-          });
+          applyPenalty(`Excessive errors: ${profile.errorCount}`);
+          profile.errorCount = 0; // reset to prevent spamming the penalty
         }
       }
 
       // Path scanning detection
       if (profile.recentPaths.size > MAX_UNIQUE_PATHS) {
-        profile.blockedUntil = Date.now() + BLOCK_DURATION;
-        logger.security(`IP blocked for path scanning: ${ip}`, {
-          ip,
-          uniquePaths: profile.recentPaths.size,
-        });
+        applyPenalty(`Path scanning: ${profile.recentPaths.size} paths`);
+        profile.recentPaths.clear();
       }
     });
 
@@ -146,7 +154,7 @@ export function anomalyDetector() {
     if (isSuspiciousUa(ua)) {
       logger.security(`Suspicious user-agent from ${ip}: ${ua.slice(0, 100)}`);
       // Block outright for known attack tools
-      profile.blockedUntil = now + BLOCK_DURATION;
+      applyPenalty(`Suspicious UA: ${ua.slice(0, 50)}`);
       return res.status(403).json({ message: "Công cụ tấn công bị chặn." });
     }
 
