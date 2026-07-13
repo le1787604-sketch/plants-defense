@@ -31,7 +31,7 @@ const Admin = React.lazy(() => import("@/pages/Admin"));
 const Login = React.lazy(() => import("@/pages/Login"));
 const Register = React.lazy(() => import("@/pages/Register"));
 const CategoryPage = React.lazy(() => import("@/pages/CategoryPage"));
-
+const Settings = React.lazy(() => import("@/pages/Settings"));
 
 /**
  * Scroll to top when location changes.
@@ -114,6 +114,7 @@ function Router() {
                 <Route path="/dex/:id" component={FusionDetail} />
                 <Route path="/videos" component={Videos} />
                 <Route path="/admin" component={Admin} />
+                <Route path="/settings" component={Settings} />
                 <Route path="/login" component={Login} />
                 <Route path="/register" component={Register} />
                 <Route path="/category/:slug" component={CategoryPage} />
