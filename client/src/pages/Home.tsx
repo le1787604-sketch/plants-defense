@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { Gamepad2, Sparkles, Video, ArrowRight, ChevronRight, Calendar, Leaf, Skull, ExternalLink, Download } from "lucide-react";
-const heroImg = "/images/hero-banner.png";
+const heroImg = "/images/hero-banner.webp";
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
