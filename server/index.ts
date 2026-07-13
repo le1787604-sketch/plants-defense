@@ -6,7 +6,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { securityHeaders } from "./security";
 import { csrfCookieSetter, csrfProtection } from "./csrf";
-import { globalLimiter, burstLimiter, ipLockMiddleware } from "./rate-limiter";
+import { globalLimiter, burstLimiter, ipLockMiddleware, warmBanCache } from "./rate-limiter";
 import { requestLogger, logger } from "./logger";
 import { anomalyDetector } from "./anomaly-detector";
 import { storage } from "./storage";
@@ -150,6 +150,8 @@ app.use((req, res, next) => {
   httpServer.listen(port, "0.0.0.0", () => {
     log(`serving on port ${port}`);
     logger.info(`Server started on port ${port}`, { nodeEnv: process.env.NODE_ENV });
+    // Warm up ban cache from DB so bans survive server restarts
+    warmBanCache();
   });
 
   // ─── Graceful shutdown ────────────────────────────────────

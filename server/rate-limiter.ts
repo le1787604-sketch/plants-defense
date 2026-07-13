@@ -98,7 +98,7 @@ function getClientIp(req: Request): string {
 
 // ─── Auto-ban tracker ────────────────────────────────────────
 const violationTracker = new Map<string, { count: number; expiresAt: number }>();
-const BANNED_CACHE = new Set<string>(); // Fast in-memory check for banned IPs
+export const BANNED_CACHE = new Set<string>(); // Fast in-memory check for banned IPs
 
 async function banIpTemporarily(ip: string, reason: string) {
   if (BANNED_CACHE.has(ip)) return;
@@ -112,6 +112,20 @@ async function banIpTemporarily(ip: string, reason: string) {
     }).onConflictDoNothing();
   } catch (error) {
     logger.error(`Failed to save banned IP to DB: ${error}`);
+  }
+}
+
+/**
+ * Load all existing banned IPs from DB into in-memory cache on startup.
+ * Ensures bans survive server restarts.
+ */
+export async function warmBanCache() {
+  try {
+    const rows = await db.select({ ip: bannedIps.ip }).from(bannedIps);
+    rows.forEach(row => BANNED_CACHE.add(row.ip));
+    logger.info(`Ban cache warmed: ${rows.length} banned IPs loaded from DB`);
+  } catch (err) {
+    logger.error(`Failed to warm ban cache: ${err}`);
   }
 }
 
