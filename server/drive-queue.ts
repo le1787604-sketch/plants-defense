@@ -9,9 +9,12 @@ import { addBotLog } from "./bot-logger";
  * Tracks status: uploading → ready | failed
  */
 
+import { Readable } from "stream";
+
 interface QueueItem {
   driveFileDbId: number;       // ID in our driveFiles table
-  buffer: Buffer;              // File data
+  buffer?: Buffer;             // File data for small files
+  streamFactory?: () => Promise<Readable>; // Stream factory for large files
   fileName: string;
   folderName: string;
   taskId?: number;             // Auto task ID for logging
@@ -61,8 +64,12 @@ async function processQueue(): Promise<void> {
       // Update status to uploading
       await storage.updateDriveFile(item.driveFileDbId, { status: "uploading" });
 
+      // Determine upload data (stream or buffer)
+      const data = item.streamFactory ? await item.streamFactory() : item.buffer;
+      if (!data) throw new Error("No data provided for upload");
+
       // Upload to Drive
-      const result = await uploadToDrive(item.buffer, item.fileName, item.folderName);
+      const result = await uploadToDrive(data, item.fileName, item.folderName);
 
       // Update DB with Drive info
       await storage.updateDriveFile(item.driveFileDbId, {

@@ -122,7 +122,7 @@ async function getOrCreateFolder(name: string, parentId: string): Promise<string
  * Creates a sub-folder named after the content title inside the root folder.
  */
 export async function uploadToDrive(
-  buffer: Buffer,
+  data: Buffer | Readable,
   fileName: string,
   folderName: string,
 ): Promise<{ fileId: string; link: string; folderId: string; fileSize: number }> {
@@ -133,8 +133,8 @@ export async function uploadToDrive(
   // Create sub-folder for this content
   const folderId = await getOrCreateFolder(folderName, rootFolderId);
 
-  // Create readable stream from buffer
-  const stream = Readable.from(buffer);
+  // Create readable stream from buffer if needed
+  const stream = data instanceof Buffer ? Readable.from(data) : data;
 
   // Upload file
   const res = await drive.files.create({

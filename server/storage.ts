@@ -72,6 +72,9 @@ export interface IStorage {
   updateFusion(id: number, fusion: Partial<InsertFusion>): Promise<Fusion>;
   deleteFusion(id: number): Promise<void>;
 
+  // Merge Feature (Find recent post within 24h)
+  findRecentEntity(type: "mod" | "fusion", title: string, version?: string): Promise<{ id: number } | undefined>;
+
   // Videos
   getVideos(): Promise<Video[]>;
   getVideo(id: number): Promise<Video | undefined>;
@@ -253,6 +256,40 @@ export class DatabaseStorage implements IStorage {
 
   async deleteFusion(id: number): Promise<void> {
     await db.delete(fusions).where(eq(fusions.id, id));
+  }
+
+  async findRecentEntity(type: "mod" | "fusion", title: string, version?: string): Promise<{ id: number } | undefined> {
+    // 24 hours ago
+    const timeLimit = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    
+    if (type === "mod") {
+      const [mod] = await db
+        .select({ id: mods.id })
+        .from(mods)
+        .where(
+          and(
+            eq(mods.title, title),
+            version ? eq(mods.version, version) : undefined,
+            sql`${mods.createdAt} >= ${timeLimit}`
+          )
+        )
+        .orderBy(desc(mods.createdAt))
+        .limit(1);
+      return mod;
+    } else {
+      const [fusion] = await db
+        .select({ id: fusions.id })
+        .from(fusions)
+        .where(
+          and(
+            eq(fusions.name, title),
+            sql`${fusions.createdAt} >= ${timeLimit}`
+          )
+        )
+        .orderBy(desc(fusions.createdAt))
+        .limit(1);
+      return fusion;
+    }
   }
 
   async getVideos(): Promise<Video[]> {

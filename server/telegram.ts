@@ -11,6 +11,7 @@ import { broadcastNewContent } from "./broadcast";
 import { addBotLog } from "./bot-logger";
 import { enqueueDriveUpload } from "./drive-queue";
 import { isDriveReady } from "./google-drive";
+import { Readable } from "stream";
 import path from "path";
 import fs from "fs";
 
@@ -420,11 +421,9 @@ async function handleNewMessage(
       });
 
       addBotLog(`Phát hiện file mới từ Telegram: ${fileName}`, "info", undefined, task.id);
-      addBotLog("Đang tải file...", "info", undefined, task.id);
+      addBotLog("AI đang phân tích nội dung (file lớn sẽ được stream sang Drive sau)...", "info", undefined, task.id);
 
       try {
-        const fileBuffer = await client!.downloadMedia(message, {}) as Buffer;
-
         await storage.updateAutoTask(task.id, { status: "parsing" });
 
         let imageBuffer: Buffer | undefined;
@@ -485,57 +484,74 @@ async function handleNewMessage(
           imageUrl = videoMetadata.thumbnail;
         }
 
-        // Publish content first (with placeholder fileUrl)
-        const publishResult = await publishContent(task.id, parsed, imageUrl, "#", sourceGroup);
-        
-        // Cập nhật videoUrl nếu là fusion và tìm thấy video
-        if (publishResult && publishResult.entityType === "fusion" && videoMetadata?.url) {
-          await storage.updateFusion(publishResult.entityId, { videoUrl: videoMetadata.url });
-        }
-
         // Queue file upload to Google Drive (async, non-blocking)
         const driveReady = await isDriveReady();
-        if (driveReady && publishResult) {
+        if (driveReady) {
           const chatId = message.chatId?.toString() || "";
-          const driveRecord = await storage.createDriveFile({
-            fileName,
-            fileSize,
-            status: "uploading",
-            telegramFileId: doc.id?.toString(),
-            telegramChatId: chatId,
-            telegramMessageId: messageId,
-            sourceGroup,
-            entityType: parsed.type === "fusion" ? "fusion" : "mod",
-            entityId: publishResult.entityId,
-          });
+          const entityType = parsed.type === "fusion" ? "fusion" : "mod";
 
-          enqueueDriveUpload({
-            driveFileDbId: driveRecord.id,
-            buffer: fileBuffer,
-            fileName,
-            folderName: parsed.title || fileName,
-            taskId: task.id,
-            entityType: parsed.type === "fusion" ? "fusion" : "mod",
-            entityId: publishResult.entityId,
-          });
-        } else if (!driveReady) {
-          // Fallback: save file locally if Drive not configured
-          const uploadDir = path.join(process.cwd(), "client/public/uploads");
-          if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-          const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(fileName)}`;
-          fs.writeFileSync(path.join(uploadDir, uniqueName), fileBuffer);
-          const localUrl = `/api/uploads/${uniqueName}`;
-          if (publishResult) {
-            if (publishResult.entityType === "mod") {
-              await storage.updateMod(publishResult.entityId, { fileUrl: localUrl });
-            } else {
-              await storage.updateFusion(publishResult.entityId, { fileUrl: localUrl });
+          // ── Thuật toán Gộp File (Title + Version + 24h) ────────────────
+          // Kiểm tra xem đã có bài đăng cùng tên + version trong 24h chưa
+          const existingEntity = await storage.findRecentEntity(
+            entityType,
+            parsed.title,
+            parsed.version
+          );
+
+          let publishResult: { entityId: number; entityType: "mod" | "fusion" } | null = null;
+
+          if (existingEntity) {
+            // ✅ Đã có bài đăng rồi → KHÔNG đăng bài mới, chỉ gộp file vào thư mục Drive cũ
+            publishResult = { entityId: existingEntity.id, entityType };
+            addBotLog(
+              `📦 Phát hiện file cùng version "${parsed.version}" cho "${parsed.title}" đã tồn tại → Gộp file vào bài đăng hiện có (ID: ${existingEntity.id})`,
+              "info", undefined, task.id
+            );
+          } else {
+            // 🆕 Chưa có → Đăng bài mới
+            publishResult = await publishContent(task.id, parsed, imageUrl, "#", sourceGroup);
+            if (publishResult && publishResult.entityType === "fusion" && videoMetadata?.url) {
+              await storage.updateFusion(publishResult.entityId, { videoUrl: videoMetadata.url });
             }
           }
-          addBotLog("Google Drive chưa cấu hình, file được lưu local.", "warning", undefined, task.id);
-        }
 
-        addBotLog("Xử lý hoàn tất và đăng tải thành công!", "success", undefined, task.id);
+          if (publishResult) {
+            // Lưu thông tin file vào DB
+            const driveRecord = await storage.createDriveFile({
+              fileName,
+              fileSize,
+              status: "uploading",
+              telegramFileId: doc.id?.toString(),
+              telegramChatId: chatId,
+              telegramMessageId: messageId,
+              sourceGroup,
+              entityType,
+              entityId: publishResult.entityId,
+            });
+
+            // 🚀 Dùng streamFactory thay vì Buffer → Không tốn RAM!
+            const capturedMessage = message;
+            enqueueDriveUpload({
+              driveFileDbId: driveRecord.id,
+              streamFactory: async () => {
+                const stream = await client!.downloadMedia(capturedMessage, { outputFile: undefined });
+                if (stream instanceof Buffer) return Readable.from(stream);
+                return stream as unknown as Readable;
+              },
+              fileName,
+              folderName: parsed.title || fileName,
+              taskId: task.id,
+              entityType,
+              entityId: publishResult!.entityId,
+            });
+          }
+        } else {
+          // Drive không sẵn sàng → vẫn đăng bài với fileUrl placeholder
+          const publishResult = await publishContent(task.id, parsed, imageUrl, "#", sourceGroup);
+          if (publishResult && publishResult.entityType === "fusion" && videoMetadata?.url) {
+            await storage.updateFusion(publishResult.entityId, { videoUrl: videoMetadata.url });
+          }
+          addBotLog("Xử lý hoàn tất và đăng tải thành công!", "success", undefined, task.id);
       } catch (error: any) {
         addBotLog(`Lỗi xử lý file: ${error.message}`, "error", undefined, task.id);
         await storage.updateAutoTask(task.id, {
@@ -734,23 +750,22 @@ export async function restoreDriveFile(driveFileId: number): Promise<void> {
       throw new Error("Telegram message does not contain a document anymore");
     }
 
-    // Download file from Telegram
-    const fileBuffer = await client.downloadMedia(message, {}) as Buffer;
-    if (!fileBuffer) {
-      throw new Error("Failed to download media from Telegram message");
-    }
-
-    // Enqueue upload back to Google Drive (which handles status update when complete!)
+    // 🚀 Enqueue dùng streamFactory (không cần tải hết vào RAM trước!)
+    const capturedMessage = message;
     enqueueDriveUpload({
       driveFileDbId: file.id,
-      buffer: fileBuffer,
+      streamFactory: async () => {
+        const stream = await client.downloadMedia(capturedMessage, { outputFile: undefined });
+        if (stream instanceof Buffer) return Readable.from(stream);
+        return stream as unknown as Readable;
+      },
       fileName: file.fileName,
       folderName,
       entityType: file.entityType || undefined,
       entityId: file.entityId || undefined,
     });
 
-    logger.info("File restoration buffer enqueued for upload to Google Drive", { driveFileId, folderName });
+    logger.info("File restoration streamFactory enqueued for upload to Google Drive", { driveFileId, folderName });
   } catch (error: any) {
     logger.error("Failed to restore drive file from Telegram", { driveFileId, error: error.message });
     await storage.updateDriveFile(driveFileId, {
