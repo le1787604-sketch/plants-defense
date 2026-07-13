@@ -1165,31 +1165,22 @@ export async function registerRoutes(
 
     if (page && limit) {
       const cacheKey = `mods:list:p${page}:l${limit}`;
-      const cached = cache.get<{ data: any[], total: number }>(cacheKey);
-      if (cached) return res.json(cached);
-
-      const result = await storage.getMods(page, limit);
-      cache.set(cacheKey, result, CacheTTL.STATIC);
+      const result = await cache.getOrSet(cacheKey, CacheTTL.STATIC, () => storage.getMods(page, limit));
       return res.json(result);
     }
 
-    const cached = cache.get<any[]>(CacheKeys.modsList);
-    if (cached) return res.json(cached);
-
-    const result = await storage.getMods();
-    cache.set(CacheKeys.modsList, result.data, CacheTTL.STATIC);
-    res.json(result.data);
+    const data = await cache.getOrSet(CacheKeys.modsList, CacheTTL.STATIC, async () => {
+      const result = await storage.getMods();
+      return result.data;
+    });
+    res.json(data);
   });
 
   app.get(api.mods.get.path, async (req, res) => {
     const id = Number(req.params.id);
     const cacheKey = CacheKeys.mod(id);
-    const cached = cache.get<any>(cacheKey);
-    if (cached) return res.json(cached);
-
-    const row = await storage.getMod(id);
+    const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getMod(id));
     if (!row) return res.status(404).json({ message: "Mod not found" });
-    cache.set(cacheKey, row, CacheTTL.ITEM);
     res.json(row);
   });
 
@@ -1243,31 +1234,22 @@ export async function registerRoutes(
 
     if (page && limit) {
       const cacheKey = `fusions:list:p${page}:l${limit}`;
-      const cached = cache.get<{ data: any[], total: number }>(cacheKey);
-      if (cached) return res.json(cached);
-
-      const result = await storage.getFusions(page, limit);
-      cache.set(cacheKey, result, CacheTTL.STATIC);
+      const result = await cache.getOrSet(cacheKey, CacheTTL.STATIC, () => storage.getFusions(page, limit));
       return res.json(result);
     }
 
-    const cached = cache.get<any[]>(CacheKeys.fusionsList);
-    if (cached) return res.json(cached);
-
-    const result = await storage.getFusions();
-    cache.set(CacheKeys.fusionsList, result.data, CacheTTL.STATIC);
-    res.json(result.data);
+    const data = await cache.getOrSet(CacheKeys.fusionsList, CacheTTL.STATIC, async () => {
+      const result = await storage.getFusions();
+      return result.data;
+    });
+    res.json(data);
   });
 
   app.get(api.fusions.get.path, async (req, res) => {
     const id = Number(req.params.id);
     const cacheKey = CacheKeys.fusion(id);
-    const cached = cache.get<any>(cacheKey);
-    if (cached) return res.json(cached);
-
-    const row = await storage.getFusion(id);
+    const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getFusion(id));
     if (!row) return res.status(404).json({ message: "Fusion not found" });
-    cache.set(cacheKey, row, CacheTTL.ITEM);
     res.json(row);
   });
 

@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navigation } from "@/components/Navigation";
 import { Sidebar } from "@/components/Sidebar";
 import { Footer } from "@/components/Footer";
-import { MouseGlow } from "@/components/MouseGlow";
+
 import { PageTransition } from "@/components/PageTransition";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -94,7 +94,6 @@ function Router() {
 
   return (
     <div className="relative min-h-screen">
-      <MouseGlow />
 
       <Sidebar />
 
