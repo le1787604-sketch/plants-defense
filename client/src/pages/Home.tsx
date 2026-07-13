@@ -5,6 +5,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import * as React from "react";
 
 function WikiSectionHeader({ title, tone = "primary", icon: Icon }: { title: string; tone?: "primary" | "secondary" | "accent"; icon?: any }) {
@@ -135,7 +136,11 @@ export default function Home() {
           <div className="space-y-5 min-w-0">
 
             {/* Featured Mod */}
-            {latestMod && (
+            {mods.isLoading ? (
+              <div className="wiki-panel">
+                <Skeleton className="h-[150px] w-full" />
+              </div>
+            ) : latestMod && (
               <div className="wiki-panel card-glow-hover animate-enter" style={{ animationDelay: "80ms" }}>
                 <WikiSectionHeader title={t("home.section.featured_mod")} icon={Gamepad2} />
                 <div className="wiki-section-body">
@@ -174,7 +179,11 @@ export default function Home() {
             )}
 
             {/* FusionDex Nổi Bật */}
-            {featuredFusions.length > 0 && (
+            {fusions.isLoading ? (
+              <div className="wiki-panel">
+                <Skeleton className="h-[200px] w-full" />
+              </div>
+            ) : featuredFusions.length > 0 && (
               <div className="wiki-panel card-glow-hover animate-enter" style={{ animationDelay: "130ms" }}>
                 <WikiSectionHeader title={t("home.section.featured_fusions")} icon={Sparkles} tone="secondary" />
                 <div className="wiki-section-body">
@@ -213,7 +222,11 @@ export default function Home() {
             )}
 
             {/* Video gần đây */}
-            {recentVideos.length > 0 && (
+            {videos.isLoading ? (
+              <div className="wiki-panel">
+                <Skeleton className="h-[200px] w-full" />
+              </div>
+            ) : recentVideos.length > 0 && (
               <div className="wiki-panel card-glow-hover animate-enter" style={{ animationDelay: "180ms" }}>
                 <WikiSectionHeader title={t("home.section.recent_videos")} icon={Video} tone="accent" />
                 <div className="wiki-section-body space-y-2">
