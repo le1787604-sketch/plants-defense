@@ -3,6 +3,7 @@ import {
   text,
   integer,
   serial,
+  index,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
@@ -77,6 +78,10 @@ export const categoryItems = pgTable("category_items", {
   imageUrl: text("image_url"),
   fileUrl: text("file_url"),
   createdAt: text("created_at"),
+}, (table) => {
+  return {
+    categoryIdIdx: index("category_id_idx").on(table.categoryId),
+  };
 });
 
 export const contributions = pgTable("contributions", {
@@ -88,6 +93,11 @@ export const contributions = pgTable("contributions", {
   status: text("status").default("PENDING").notNull(),
   adminNotes: text("admin_notes"),
   createdAt: text("created_at"),
+}, (table) => {
+  return {
+    userIdIdx: index("user_id_idx").on(table.userId),
+    statusIdx: index("contribution_status_idx").on(table.status),
+  };
 });
 
 export const comments = pgTable("comments", {
@@ -98,6 +108,10 @@ export const comments = pgTable("comments", {
   content: text("content").notNull(),
   rating: integer("rating"),
   createdAt: text("created_at"),
+}, (table) => {
+  return {
+    entityIdx: index("entity_idx").on(table.entityType, table.entityId),
+  };
 });
 
 // Base insert schemas
