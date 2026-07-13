@@ -7,7 +7,7 @@ import { logger } from "./logger";
  *
  * Detects:
  * - Excessive 4xx errors (path scanning, brute-force)
- * - Request rate spikes
+ * - Request rate spikes (too many requests per second)
  * - Suspicious user-agent patterns
  */
 
@@ -16,6 +16,8 @@ interface IpProfile {
   errorCount: number;
   /** Total requests in current window */
   requestCount: number;
+  /** Timestamps of recent requests (for req/sec tracking) */
+  recentHits: number[];
   /** Window start time */
   windowStart: number;
   /** Blocked until timestamp */
@@ -24,10 +26,12 @@ interface IpProfile {
   recentPaths: Set<string>;
 }
 
-const WINDOW_MS = 5 * 60 * 1000; // 5-minute window
-const MAX_ERRORS = 50; // 50 errors in 5 min = suspicious
-const MAX_UNIQUE_PATHS = 100; // Scanning detection
-const BLOCK_DURATION = 15 * 60 * 1000; // Block for 15 minutes
+const WINDOW_MS = 5 * 60 * 1000;    // 5-minute window
+const MAX_ERRORS = 20;               // 20 errors in 5 min = suspicious (reduced from 50)
+const MAX_UNIQUE_PATHS = 60;         // Scanning detection (reduced from 100)
+const MAX_RPS = 30;                  // Max 30 requests/second per IP
+const RPS_WINDOW_MS = 1000;          // 1-second window for RPS check
+const BLOCK_DURATION = 30 * 60 * 1000; // Block for 30 minutes (increased from 15)
 
 const profiles = new Map<string, IpProfile>();
 
@@ -58,6 +62,7 @@ function getOrCreateProfile(ip: string): IpProfile {
     profile = {
       errorCount: 0,
       requestCount: 0,
+      recentHits: [],
       windowStart: now,
       blockedUntil: profile?.blockedUntil ?? 0,
       recentPaths: new Set(),
@@ -83,8 +88,26 @@ export function anomalyDetector() {
 
     // Check if IP is blocked
     if (profile.blockedUntil > now) {
+      const remainingMin = Math.ceil((profile.blockedUntil - now) / 60000);
       return res.status(403).json({
-        message: "Access temporarily blocked due to suspicious activity.",
+        message: `Truy cập bị chặn do hành vi bất thường. Thử lại sau ${remainingMin} phút.`,
+      });
+    }
+
+    // ── Request Rate Check (per-second) ──────────────────────────
+    const oneSecondAgo = now - RPS_WINDOW_MS;
+    profile.recentHits = profile.recentHits.filter(t => t > oneSecondAgo);
+    profile.recentHits.push(now);
+
+    if (profile.recentHits.length > MAX_RPS) {
+      profile.blockedUntil = now + BLOCK_DURATION;
+      logger.security(`IP blocked for request rate spike: ${ip}`, {
+        ip,
+        rps: profile.recentHits.length,
+        blockDuration: BLOCK_DURATION,
+      });
+      return res.status(429).json({
+        message: `Tốc độ request quá cao (${profile.recentHits.length} req/s). IP bị chặn tạm thời 30 phút.`,
       });
     }
 
@@ -96,9 +119,9 @@ export function anomalyDetector() {
       if (res.statusCode >= 400 && res.statusCode < 500) {
         profile.errorCount++;
 
-        // Check for attack patterns
+        // Check for attack patterns — excessive 4xx errors
         if (profile.errorCount > MAX_ERRORS) {
-          profile.blockedUntil = now + BLOCK_DURATION;
+          profile.blockedUntil = Date.now() + BLOCK_DURATION;
           logger.security(`IP blocked for excessive errors: ${ip}`, {
             ip,
             errorCount: profile.errorCount,
@@ -110,7 +133,7 @@ export function anomalyDetector() {
 
       // Path scanning detection
       if (profile.recentPaths.size > MAX_UNIQUE_PATHS) {
-        profile.blockedUntil = now + BLOCK_DURATION;
+        profile.blockedUntil = Date.now() + BLOCK_DURATION;
         logger.security(`IP blocked for path scanning: ${ip}`, {
           ip,
           uniquePaths: profile.recentPaths.size,
@@ -122,6 +145,9 @@ export function anomalyDetector() {
     const ua = req.headers["user-agent"] || "";
     if (isSuspiciousUa(ua)) {
       logger.security(`Suspicious user-agent from ${ip}: ${ua.slice(0, 100)}`);
+      // Block outright for known attack tools
+      profile.blockedUntil = now + BLOCK_DURATION;
+      return res.status(403).json({ message: "Công cụ tấn công bị chặn." });
     }
 
     next();
@@ -133,6 +159,8 @@ function isSuspiciousUa(ua: string): boolean {
     "sqlmap", "nikto", "nmap", "masscan",
     "dirbuster", "gobuster", "wpscan",
     "nuclei", "httprobe", "subfinder",
+    "python-requests", "go-http-client",
+    "zgrab", "curl/7", // Generic curl bots (keep curl/8+ for dev use)
   ];
   const lower = ua.toLowerCase();
   return suspicious.some((tool) => lower.includes(tool));

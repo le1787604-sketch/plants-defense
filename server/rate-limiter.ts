@@ -148,7 +148,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
         const now = Date.now();
         let tracker = violationTracker.get(ip);
         if (!tracker || tracker.expiresAt < now) {
-          tracker = { count: 0, expiresAt: now + 60000 }; // 1 minute tracking window
+          tracker = { count: 0, expiresAt: now + 5 * 60 * 1000 }; // 5 minute tracking window
         }
         tracker.count++;
         violationTracker.set(ip, tracker);
@@ -276,22 +276,22 @@ export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction
 
 // ─── Pre-configured limiters ──────────────────────────────────
 
-/** Burst: 25 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
+/** Burst: 15 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
 export const burstLimiter = createRateLimiter({
   windowMs: 5 * 1000,
-  max: 25,
+  max: 15,
   message: "Yêu cầu quá nhanh. Vui lòng chậm lại.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 2, // Vi phạm 2 lần burst -> Ban
+  autoBanThreshold: 2, // Vi phạm 2 lần burst trong 5 phút -> Auto-Ban
 });
 
-/** Global: 150 req/min/IP (giảm từ 500 xuống 150) */
+/** Global: 100 req/min/IP */
 export const globalLimiter = createRateLimiter({
   windowMs: 60 * 1000,
-  max: 150,
-  message: "Quá nhiều request. Vui lòng thử lại sau.",
+  max: 100,
+  message: "Quá nhiều request. Vui lòng thử lại sau 1 phút.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 3, // Vi phạm 3 lần rate limit global -> Ban
+  autoBanThreshold: 3, // Vi phạm 3 lần global trong 5 phút -> Auto-Ban
 });
 
 /** Auth: 7 req/min/IP */
