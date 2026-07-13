@@ -51,6 +51,7 @@ export function Navigation() {
               size="icon"
               className="h-8 w-8 rounded-lg hover:bg-white/5 lg:hidden shrink-0 transition-all duration-200 hover:scale-105"
               data-testid="button-menu"
+              aria-label="Menu"
             >
               <Menu className="h-4 w-4" />
             </Button>
