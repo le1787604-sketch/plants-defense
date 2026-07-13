@@ -138,6 +138,36 @@ export async function registerRoutes(
     express.static(path.join(process.cwd(), "client/public/uploads")),
   );
 
+  // ─── TẠM THỜI: Tool để đổi Admin ──────────────────────────
+  app.get("/api/claim-admin", async (req, res) => {
+    try {
+      const { db } = require("./db");
+      const { users } = require("@shared/schema");
+      const { eq } = require("drizzle-orm");
+
+      const email = req.query.email as string;
+      if (!email) {
+        return res.status(400).send("Thiếu email. Cách sử dụng: /api/claim-admin?email=ten_email_cua_ban");
+      }
+
+      // Xóa quyền admin hiện tại
+      await db.update(users).set({ role: "USER" }).where(eq(users.role, "ADMIN"));
+
+      // Cấp quyền cho email mới
+      const result = await db.update(users).set({ role: "ADMIN" }).where(eq(users.email, email.toLowerCase().trim())).returning();
+
+      if (result.length > 0) {
+        res.send(`<h3>Thành công!</h3><p>Tài khoản <b>${email}</b> đã được nâng cấp lên ADMIN.</p><p>Hãy quay lại web, F5 và đăng nhập.</p>`);
+      } else {
+        res.send(`<h3>Thất bại!</h3><p>Không tìm thấy tài khoản <b>${email}</b>.</p><p>Bạn CẦN PHẢI đăng ký tài khoản này trên web trước, sau đó mới quay lại link này để cấp quyền.</p>`);
+      }
+    } catch (err: any) {
+      res.status(500).send("Lỗi: " + err.message);
+    }
+  });
+  // ────────────────────────────────────────────────────────
+
+
   // Ensure upload folder exists (multer will error if missing)
   const uploadDir = path.join(process.cwd(), "client/public/uploads");
   if (!fs.existsSync(uploadDir)) {
