@@ -35,7 +35,7 @@ export function setupAuth(app: Express) {
   }
 
   const sessionSettings: session.SessionOptions = {
-    secret: sessionSecret,
+    secret: sessionSecret as string,
     resave: false,
     saveUninitialized: false,
     store: storage.sessionStore,

@@ -756,13 +756,13 @@ export async function restoreDriveFile(driveFileId: number): Promise<void> {
     enqueueDriveUpload({
       driveFileDbId: file.id,
       streamFactory: async () => {
-        const stream = await client.downloadMedia(capturedMessage, { outputFile: undefined });
+        const stream = await client!.downloadMedia(capturedMessage, { outputFile: undefined });
         if (stream instanceof Buffer) return Readable.from(stream);
         return stream as unknown as Readable;
       },
       fileName: file.fileName,
       folderName,
-      entityType: file.entityType || undefined,
+      entityType: (file.entityType as "mod" | "fusion" | undefined) || undefined,
       entityId: file.entityId || undefined,
     });
 

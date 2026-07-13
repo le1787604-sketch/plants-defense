@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { logger } from "./logger";
+import { banIpPermanently } from "./rate-limiter";
 
 /**
  * Anomaly detection for suspicious behavior patterns.
@@ -114,7 +115,6 @@ export function anomalyDetector() {
         profile.blockedUntil = now + 10 * 60 * 1000;
         logger.security(`Anomaly Temp Ban 10m: ${ip} - ${reason}`);
       } else {
-        const { banIpPermanently } = require("./rate-limiter");
         banIpPermanently(ip, reason);
         profile.blockedUntil = now + 999999999;
       }
