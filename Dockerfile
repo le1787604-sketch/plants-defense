@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Copy package files trước để tận dụng Docker layer cache
 COPY package*.json ./
+ENV YOUTUBE_DL_SKIP_PYTHON_CHECK=1
 RUN npm install
 
 # Copy toàn bộ source
