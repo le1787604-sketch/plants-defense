@@ -209,7 +209,6 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     { href: "/mods",  label: t("nav.mods"),  icon: Gamepad2 },
     { href: "/dex",   label: t("nav.dex"),   icon: Sparkles },
     { href: "/videos",label: t("nav.videos") || "Videos",icon: Video    },
-    { href: "/settings", label: t("nav.settings") || "Settings", icon: Settings },
     ...(me.data?.role === "ADMIN" ? [{ href: "/admin", label: t("nav.admin") || "Admin", icon: Shield }] : []),
   ];
 
