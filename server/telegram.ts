@@ -552,6 +552,7 @@ async function handleNewMessage(
             await storage.updateFusion(publishResult.entityId, { videoUrl: videoMetadata.url });
           }
           addBotLog("Xử lý hoàn tất và đăng tải thành công!", "success", undefined, task.id);
+        }
       } catch (error: any) {
         addBotLog(`Lỗi xử lý file: ${error.message}`, "error", undefined, task.id);
         await storage.updateAutoTask(task.id, {
