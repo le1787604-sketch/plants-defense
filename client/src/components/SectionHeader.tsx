@@ -50,7 +50,7 @@ export function SectionHeader({
               <span className="font-gaming text-[10px] text-secondary/80 tracking-widest">{eyebrow}</span>
             </div>
           ) : null}
-          <h1 className="text-2xl md:text-3xl lg:text-4xl font-display font-bold tracking-tight">{title}</h1>
+          <h2 className="text-2xl md:text-3xl lg:text-4xl font-display font-bold tracking-tight">{title}</h2>
           {description ? (
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               {description}
