@@ -13,8 +13,8 @@ RUN npm install
 # Copy toàn bộ source
 COPY . .
 
-# Build project (Giới hạn RAM Node ở 256MB để chừa RAM cho trình nén Esbuild, ngăn OOM Kill)
-ENV NODE_OPTIONS="--max-old-space-size=256"
+# Build project (Giới hạn RAM Node ở 400MB. Đã tắt nén Esbuild nên phần RAM còn lại đủ cho OS)
+ENV NODE_OPTIONS="--max-old-space-size=400"
 ENV RENDER="true"
 RUN npm run build
 
