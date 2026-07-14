@@ -38,7 +38,9 @@ export default defineConfig({
           query: ['@tanstack/react-query'],
         }
       }
-    }
+    },
+    // Tắt nén code trên Render để tránh lỗi Out of Memory (OOM Kill 512MB RAM)
+    minify: process.env.RENDER === "true" ? false : "esbuild"
   },
   server: {
     fs: {

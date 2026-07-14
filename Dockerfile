@@ -13,8 +13,8 @@ RUN npm install
 # Copy toàn bộ source
 COPY . .
 
-# Build project (Giới hạn RAM để tránh bị Render Free Tier OOM-Kill)
-ENV NODE_OPTIONS="--max-old-space-size=400"
+# Build project (Giới hạn RAM Node ở 256MB để chừa RAM cho trình nén Esbuild, ngăn OOM Kill)
+ENV NODE_OPTIONS="--max-old-space-size=256"
 RUN npm run build
 
 # Biến môi trường production
