@@ -372,6 +372,11 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.delete("/api/security/banned-ips", requireAdmin, writeLimiter, async (_req, res) => {
+    await storage.unbanAllIps();
+    res.status(204).send();
+  });
+
   // ─── Telegram Bot API ─────────────────────────────────────
   // Save API keys (Gemini, OpenAI, Telegram) and Model
   app.post("/api/bot/config", requireAdmin, writeLimiter, async (req, res) => {

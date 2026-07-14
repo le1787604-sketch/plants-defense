@@ -57,6 +57,7 @@ export interface IStorage {
   getBannedIps(): Promise<BannedIp[]>;
   isIpBanned(ip: string): Promise<boolean>;
   unbanIp(ip: string): Promise<void>;
+  unbanAllIps(): Promise<void>;
 
   // Mods
   getMods(page?: number, limit?: number): Promise<{ data: Mod[], total: number }>;
@@ -177,6 +178,10 @@ export class DatabaseStorage implements IStorage {
 
   async unbanIp(ip: string): Promise<void> {
     await db.delete(bannedIps).where(eq(bannedIps.ip, ip));
+  }
+
+  async unbanAllIps(): Promise<void> {
+    await db.delete(bannedIps);
   }
 
   async getMods(page?: number, limit?: number): Promise<{ data: Mod[], total: number }> {

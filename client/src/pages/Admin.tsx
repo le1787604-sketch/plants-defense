@@ -184,6 +184,16 @@ export default function Admin() {
     },
   });
 
+  const unbanAllMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/security/banned-ips");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/security/banned-ips"] });
+      toast({ title: "Đã xóa tất cả", description: "Đã gỡ ban toàn bộ IP trong danh sách." });
+    },
+  });
+
   // Servers state
   const { data: servers } = useQuery<{ id: string; name: string; url: string }[]>({
     queryKey: ["/api/settings/servers"],
@@ -872,11 +882,28 @@ export default function Admin() {
 
                   {/* Banned IPs */}
                   <div className="p-6 bg-card rounded-2xl border border-white/10 shadow-xl space-y-4">
-                    <div>
-                      <h3 className="text-lg font-bold flex items-center gap-2 mb-1 text-destructive">
-                        <XCircle className="h-5 w-5 text-destructive" /> Danh sách IP bị cấm
-                      </h3>
-                      <p className="text-sm text-muted-foreground">Các địa chỉ IP này đã bị khóa vĩnh viễn do dò mật khẩu hoặc mã 2FA.</p>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold flex items-center gap-2 mb-1 text-destructive">
+                          <XCircle className="h-5 w-5 text-destructive" /> Danh sách IP bị cấm
+                        </h3>
+                        <p className="text-sm text-muted-foreground">Các địa chỉ IP này đã bị khóa vĩnh viễn do vi phạm điều khoản sử dụng.</p>
+                      </div>
+                      {(bannedIps ?? []).length > 0 && (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="shrink-0"
+                          disabled={unbanAllMutation.isPending}
+                          onClick={() => {
+                            if (confirm(`Bạn có chắc muốn gỡ ban tất cả ${bannedIps?.length} IP không?`)) {
+                              unbanAllMutation.mutate();
+                            }
+                          }}
+                        >
+                          🗑️ Xóa tất cả ({bannedIps?.length})
+                        </Button>
+                      )}
                     </div>
                     <div className="rounded-2xl border border-white/10 overflow-hidden">
                       <table className="w-full text-sm">
