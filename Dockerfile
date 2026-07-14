@@ -10,13 +10,8 @@ COPY package*.json ./
 ENV YOUTUBE_DL_SKIP_PYTHON_CHECK=1
 RUN npm install
 
-# Copy toàn bộ source
+# Copy toàn bộ source (bao gồm cả thư mục dist đã được build sẵn ở local)
 COPY . .
-
-# Build project (Giới hạn RAM Node ở 400MB. Đã tắt nén Esbuild nên phần RAM còn lại đủ cho OS)
-ENV NODE_OPTIONS="--max-old-space-size=400"
-ENV RENDER="true"
-RUN npm run build
 
 # Biến môi trường production
 ENV NODE_ENV=production
