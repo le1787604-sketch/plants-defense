@@ -68,7 +68,7 @@ export default function Home() {
           src={heroImg}
           alt="PvZ Fusion"
           loading="eager"
-          fetchpriority="high"
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-[8s] ease-linear"
           style={{ transform: "scale(1.03)" }}
         />

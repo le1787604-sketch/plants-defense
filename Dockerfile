@@ -15,6 +15,7 @@ COPY . .
 
 # Build project (Giới hạn RAM Node ở 256MB để chừa RAM cho trình nén Esbuild, ngăn OOM Kill)
 ENV NODE_OPTIONS="--max-old-space-size=256"
+ENV RENDER="true"
 RUN npm run build
 
 # Biến môi trường production
