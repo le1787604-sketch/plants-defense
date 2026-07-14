@@ -6,7 +6,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { securityHeaders } from "./security";
 import { csrfCookieSetter, csrfProtection } from "./csrf";
-import { globalLimiter, burstLimiter, ipLockMiddleware, warmBanCache } from "./rate-limiter";
+import { globalLimiter, burstLimiter, ipLockMiddleware } from "./rate-limiter";
 import { requestLogger, logger } from "./logger";
 import { anomalyDetector } from "./anomaly-detector";
 import { storage } from "./storage";
@@ -18,20 +18,7 @@ import { startChannelMonitorScheduler } from "./channel-monitor";
 
 const app = express();
 
-// ─── Global IP Ban Check ──────────────────────────────────────
-app.use(async (req, res, next) => {
-  try {
-    const forwarded = req.headers["x-forwarded-for"];
-    const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : (req.ip || req.socket.remoteAddress || "unknown");
-    
-    if (await storage.isIpBanned(ip)) {
-      return res.status(403).send("<h1>Access Denied</h1><p>IP của bạn đã bị cấm vĩnh viễn khỏi hệ thống.</p>");
-    }
-    next();
-  } catch (err) {
-    next(err);
-  }
-});
+
 const httpServer = createServer(app);
 
 declare module "http" {
@@ -61,6 +48,142 @@ app.use(express.urlencoded({ extended: false, limit: "50mb" }));
 
 // 4. Cookie parser (needed for CSRF and signed cookies)
 app.use(cookieParser(process.env.SESSION_SECRET || "pvz_fusion_secret_change_me_in_production"));
+
+// ─── Global IP Ban Check (after cookieParser so admin_bypass cookie is available) ───
+app.use(async (req, res, next) => {
+  try {
+    // Admin bypass: nếu có signed cookie admin_bypass thì không ban
+    if ((req as any).signedCookies?.admin_bypass === "true") return next();
+
+    const forwarded = req.headers["x-forwarded-for"];
+    const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : (req.ip || req.socket.remoteAddress || "unknown");
+
+    if (await storage.isIpBanned(ip)) {
+      return res.status(403).send(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Access Denied – PvZ Fusion Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a0f;
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      color: #fff;
+    }
+    .bg-glow {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(220,38,38,0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .grid {
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(220,38,38,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(220,38,38,0.06) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+    .card {
+      position: relative; z-index: 1;
+      background: rgba(15,15,20,0.85);
+      border: 1px solid rgba(220,38,38,0.35);
+      border-radius: 20px;
+      padding: 56px 52px;
+      max-width: 520px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(220,38,38,0.15), 0 24px 64px rgba(0,0,0,0.6);
+      backdrop-filter: blur(16px);
+      animation: fadeIn 0.6s ease both;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+    .icon {
+      font-size: 72px;
+      line-height: 1;
+      margin-bottom: 20px;
+      display: block;
+      filter: drop-shadow(0 0 24px rgba(220,38,38,0.8));
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.08);} }
+    h1 {
+      font-size: 2rem; font-weight: 800;
+      background: linear-gradient(135deg, #ef4444, #dc2626, #b91c1c);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 10px; letter-spacing: -0.5px;
+    }
+    .subtitle {
+      font-size: 1rem; font-weight: 600;
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 28px;
+      text-transform: uppercase; letter-spacing: 2px;
+    }
+    .divider {
+      width: 60px; height: 3px;
+      background: linear-gradient(90deg, #ef4444, #b91c1c);
+      border-radius: 99px; margin: 0 auto 28px;
+    }
+    .message {
+      font-size: 1rem; color: rgba(255,255,255,0.75);
+      line-height: 1.7; margin-bottom: 32px;
+    }
+    .ip-badge {
+      display: inline-block;
+      background: rgba(220,38,38,0.15);
+      border: 1px solid rgba(220,38,38,0.3);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      color: #fca5a5;
+      font-family: monospace;
+      margin-bottom: 28px;
+      letter-spacing: 0.5px;
+    }
+    .appeal {
+      font-size: 0.85rem; color: rgba(255,255,255,0.35);
+      line-height: 1.6;
+    }
+    .appeal a {
+      color: #f87171;
+      text-decoration: none;
+    }
+    .appeal a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="grid"></div>
+  <div class="card">
+    <span class="icon">🚫</span>
+    <h1>Access Denied</h1>
+    <p class="subtitle">Tài khoản bị khóa vĩnh viễn</p>
+    <div class="divider"></div>
+    <p class="message">
+      Địa chỉ IP của bạn đã bị <strong style="color:#ef4444">cấm vĩnh viễn</strong>
+      khỏi hệ thống PvZ Fusion Hub do vi phạm nghiêm trọng điều khoản sử dụng.
+    </p>
+    <div class="ip-badge">🔒 IP: ${ip}</div>
+    <p class="appeal">
+      Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên.<br/>
+    </p>
+  </div>
+</body>
+</html>`);
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // 5. Structured request logging
 app.use(requestLogger());
@@ -150,8 +273,6 @@ app.use((req, res, next) => {
   httpServer.listen(port, "0.0.0.0", () => {
     log(`serving on port ${port}`);
     logger.info(`Server started on port ${port}`, { nodeEnv: process.env.NODE_ENV });
-    // Warm up ban cache from DB so bans survive server restarts
-    warmBanCache();
   });
 
   // ─── Graceful shutdown ────────────────────────────────────
