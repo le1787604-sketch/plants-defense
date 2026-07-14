@@ -16,6 +16,12 @@ import { startChannelMonitorScheduler } from "./channel-monitor";
 // NODE_ENV is set by esbuild define at build time (production)
 // or by the shell when running tsx in development
 
+// Tạm thời: Tự động gỡ ban toàn bộ IP mỗi khi khởi động server
+storage.unbanAllIps().then(() => {
+  console.log("✅ Đã tự động gỡ toàn bộ IP bị cấm trong database lúc khởi động.");
+}).catch(console.error);
+
+
 const app = express();
 
 
