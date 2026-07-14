@@ -157,19 +157,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
 
         if (tracker.count >= options.autoBanThreshold) {
           tracker.penaltyLevel++;
+          tracker.count = 0; // reset for next cycle
           
-          if (tracker.penaltyLevel === 1) {
-             tracker.expiresAt = now + 5 * 60 * 1000; // 5 mins
-             logger.security(`IP Temp Ban (5m): ${ip}`);
-             return res.status(403).json({ message: "CẢNH CÁO LẦN 1: IP của bạn bị khóa 5 phút do spam liên tục." });
-          } else if (tracker.penaltyLevel === 2) {
-             tracker.expiresAt = now + 10 * 60 * 1000; // 10 mins
-             logger.security(`IP Temp Ban (10m): ${ip}`);
-             return res.status(403).json({ message: "CẢNH CÁO NẶNG: IP của bạn bị khóa 10 phút. Lần vi phạm tiếp theo sẽ bị ban vĩnh viễn." });
-          } else {
-             banIpPermanently(ip, "Spamming requests excessively");
-             return res.status(403).json({ message: "IP của bạn đã bị cấm vĩnh viễn." });
-          }
+          // Save to DB - storage.banIp handles penaltyLevel logic automatically
+          banIpPermanently(ip, "Spamming requests excessively");
+          logger.security(`IP Ban level ${tracker.penaltyLevel}: ${ip}`);
+          return res.status(403).json({ message: `IP của bạn đã bị khóa. Vui lòng tải lại trang.` });
         }
       }
 

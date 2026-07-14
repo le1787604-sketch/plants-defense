@@ -10,8 +10,20 @@ import { globalLimiter, burstLimiter, ipLockMiddleware } from "./rate-limiter";
 import { requestLogger, logger } from "./logger";
 import { anomalyDetector } from "./anomaly-detector";
 import { storage } from "./storage";
+import { pool } from "./db";
 import { startDriveCleanup } from "./drive-cleanup";
 import { startChannelMonitorScheduler } from "./channel-monitor";
+
+// Auto-migrate: Add new columns for progressive ban system if they don't exist
+pool.query(`
+  ALTER TABLE banned_ips
+    ADD COLUMN IF NOT EXISTS violation_count INTEGER NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS expires_at TEXT;
+`).then(() => {
+  logger.info("DB migration: banned_ips columns ensured.");
+}).catch((err: unknown) => {
+  logger.error(`DB migration failed: ${err}`);
+});
 
 // NODE_ENV is set by esbuild define at build time (production)
 // or by the shell when running tsx in development
