@@ -13,7 +13,8 @@ RUN npm install
 # Copy toàn bộ source
 COPY . .
 
-# Build project
+# Build project (Giới hạn RAM để tránh bị Render Free Tier OOM-Kill)
+ENV NODE_OPTIONS="--max-old-space-size=400"
 RUN npm run build
 
 # Biến môi trường production
