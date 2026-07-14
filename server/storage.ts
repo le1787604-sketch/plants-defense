@@ -55,7 +55,7 @@ export interface IStorage {
   // Security
   banIp(ip: string, reason: string): Promise<void>;
   getBannedIps(): Promise<BannedIp[]>;
-  isIpBanned(ip: string): Promise<boolean>;
+  getBanStatus(ip: string): Promise<BannedIp | null>;
   unbanIp(ip: string): Promise<void>;
   unbanAllIps(): Promise<void>;
 
@@ -164,16 +164,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   async banIp(ip: string, reason: string): Promise<void> {
-    await db.insert(bannedIps).values({ ip, reason, createdAt: new Date().toISOString() }).onConflictDoNothing();
+    const [existing] = await db.select().from(bannedIps).where(eq(bannedIps.ip, ip));
+    let nextCount = 1;
+    if (existing) {
+      nextCount = (existing.violationCount || 1) + 1;
+    }
+    
+    let expiresAt: string | null = null;
+    if (nextCount === 1) {
+      expiresAt = (Date.now() + 5 * 60 * 1000).toString();
+    } else if (nextCount === 2) {
+      expiresAt = (Date.now() + 10 * 60 * 1000).toString();
+    } else {
+      expiresAt = null; // permanent
+    }
+
+    if (existing) {
+      await db.update(bannedIps)
+        .set({ violationCount: nextCount, expiresAt, reason })
+        .where(eq(bannedIps.ip, ip));
+    } else {
+      await db.insert(bannedIps).values({ 
+        ip, 
+        reason, 
+        violationCount: nextCount,
+        expiresAt,
+        createdAt: new Date().toISOString() 
+      });
+    }
   }
 
   async getBannedIps(): Promise<BannedIp[]> {
     return await db.select().from(bannedIps);
   }
 
-  async isIpBanned(ip: string): Promise<boolean> {
+  async getBanStatus(ip: string): Promise<BannedIp | null> {
     const [banned] = await db.select().from(bannedIps).where(eq(bannedIps.ip, ip));
-    return !!banned;
+    if (!banned) return null;
+    if (banned.expiresAt) {
+      const expiresTime = parseInt(banned.expiresAt, 10);
+      if (Date.now() > expiresTime) {
+        return null; // Expired
+      }
+    }
+    return banned;
   }
 
   async unbanIp(ip: string): Promise<void> {

@@ -16,10 +16,6 @@ import { startChannelMonitorScheduler } from "./channel-monitor";
 // NODE_ENV is set by esbuild define at build time (production)
 // or by the shell when running tsx in development
 
-// Tạm thời: Tự động gỡ ban toàn bộ IP mỗi khi khởi động server
-storage.unbanAllIps().then(() => {
-  console.log("✅ Đã tự động gỡ toàn bộ IP bị cấm trong database lúc khởi động.");
-}).catch(console.error);
 
 
 const app = express();
@@ -64,7 +60,43 @@ app.use(async (req, res, next) => {
     const forwarded = req.headers["x-forwarded-for"];
     const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : (req.ip || req.socket.remoteAddress || "unknown");
 
-    if (await storage.isIpBanned(ip)) {
+    const banStatus = await storage.getBanStatus(ip);
+    if (banStatus) {
+      let title = "TÀI KHOẢN BỊ KHÓA VĨNH VIỄN";
+      let messageHtml = `Địa chỉ IP của bạn đã bị <span style="color:#ef4444;font-weight:700;">cấm vĩnh viễn</span> do vi phạm nghiêm trọng điều khoản sử dụng.`;
+      let primaryColor = "#dc2626";
+      let gradStart = "#ef4444";
+      let gradEnd = "#b91c1c";
+      let bgGlow = "rgba(220,38,38,0.25)";
+      let cardBorder = "rgba(220,38,38,0.35)";
+      let textGlow = "rgba(220,38,38,0.8)";
+      let isPermanent = true;
+      let expiresAtMs = 0;
+
+      if (banStatus.violationCount === 1) {
+        title = "TẠM KHÓA TRUY CẬP";
+        messageHtml = `Phát hiện hành vi bất thường. Địa chỉ IP của bạn bị <b>tạm khóa 5 phút</b>. Vui lòng chờ...`;
+        primaryColor = "#16a34a";
+        gradStart = "#22c55e";
+        gradEnd = "#15803d";
+        bgGlow = "rgba(22,163,74,0.25)";
+        cardBorder = "rgba(22,163,74,0.35)";
+        textGlow = "rgba(22,163,74,0.8)";
+        isPermanent = false;
+        expiresAtMs = parseInt(banStatus.expiresAt || "0", 10);
+      } else if (banStatus.violationCount === 2) {
+        title = "CẢNH BÁO VI PHẠM";
+        messageHtml = `Bạn tiếp tục vi phạm. IP bị <b>tạm khóa 10 phút</b>. Lần vi phạm tiếp theo sẽ bị khóa vĩnh viễn!`;
+        primaryColor = "#ca8a04";
+        gradStart = "#eab308";
+        gradEnd = "#a16207";
+        bgGlow = "rgba(202,138,4,0.25)";
+        cardBorder = "rgba(202,138,4,0.35)";
+        textGlow = "rgba(202,138,4,0.8)";
+        isPermanent = false;
+        expiresAtMs = parseInt(banStatus.expiresAt || "0", 10);
+      }
+
       return res.status(403).send(`<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -87,27 +119,27 @@ app.use(async (req, res, next) => {
     }
     .bg-glow {
       position: fixed; inset: 0; z-index: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(220,38,38,0.25) 0%, transparent 70%);
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, ${bgGlow} 0%, transparent 70%);
       pointer-events: none;
     }
     .grid {
       position: fixed; inset: 0; z-index: 0;
       background-image:
-        linear-gradient(rgba(220,38,38,0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(220,38,38,0.06) 1px, transparent 1px);
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
       background-size: 48px 48px;
       pointer-events: none;
     }
     .card {
       position: relative; z-index: 1;
       background: rgba(15,15,20,0.85);
-      border: 1px solid rgba(220,38,38,0.35);
+      border: 1px solid ${cardBorder};
       border-radius: 20px;
       padding: 56px 52px;
       max-width: 520px;
       width: 90%;
       text-align: center;
-      box-shadow: 0 0 60px rgba(220,38,38,0.15), 0 24px 64px rgba(0,0,0,0.6);
+      box-shadow: 0 0 60px rgba(0,0,0,0.4), 0 24px 64px rgba(0,0,0,0.6);
       backdrop-filter: blur(16px);
       animation: fadeIn 0.6s ease both;
     }
@@ -117,13 +149,13 @@ app.use(async (req, res, next) => {
       line-height: 1;
       margin-bottom: 20px;
       display: block;
-      filter: drop-shadow(0 0 24px rgba(220,38,38,0.8));
+      filter: drop-shadow(0 0 24px ${textGlow});
       animation: pulse 2s ease-in-out infinite;
     }
     @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.08);} }
     h1 {
       font-size: 2rem; font-weight: 800;
-      background: linear-gradient(135deg, #ef4444, #dc2626, #b91c1c);
+      background: linear-gradient(135deg, ${gradStart}, ${primaryColor}, ${gradEnd});
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
       margin-bottom: 10px; letter-spacing: -0.5px;
     }
@@ -135,7 +167,7 @@ app.use(async (req, res, next) => {
     }
     .divider {
       width: 60px; height: 3px;
-      background: linear-gradient(90deg, #ef4444, #b91c1c);
+      background: linear-gradient(90deg, ${gradStart}, ${gradEnd});
       border-radius: 99px; margin: 0 auto 28px;
     }
     .message {
@@ -144,12 +176,12 @@ app.use(async (req, res, next) => {
     }
     .ip-badge {
       display: inline-block;
-      background: rgba(220,38,38,0.15);
-      border: 1px solid rgba(220,38,38,0.3);
+      background: ${bgGlow};
+      border: 1px solid ${cardBorder};
       border-radius: 8px;
       padding: 8px 16px;
       font-size: 0.85rem;
-      color: #fca5a5;
+      color: ${gradStart};
       font-family: monospace;
       margin-bottom: 28px;
       letter-spacing: 0.5px;
@@ -159,29 +191,75 @@ app.use(async (req, res, next) => {
       line-height: 1.6;
     }
     .appeal a {
-      color: #f87171;
+      color: ${gradStart};
       text-decoration: none;
     }
     .appeal a:hover { text-decoration: underline; }
+    
+    /* Countdown Timer */
+    .timer-container {
+      margin-bottom: 28px;
+      font-family: monospace;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: ${primaryColor};
+      background: rgba(0,0,0,0.3);
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: 1px solid ${cardBorder};
+      display: inline-block;
+      letter-spacing: 2px;
+    }
   </style>
 </head>
 <body>
   <div class="bg-glow"></div>
   <div class="grid"></div>
   <div class="card">
-    <span class="icon">🚫</span>
+    <div class="icon">🚫</div>
     <h1>Access Denied</h1>
-    <p class="subtitle">Tài khoản bị khóa vĩnh viễn</p>
+    <div class="subtitle">${title}</div>
     <div class="divider"></div>
-    <p class="message">
-      Địa chỉ IP của bạn đã bị <strong style="color:#ef4444">cấm vĩnh viễn</strong>
-      khỏi hệ thống PvZ Fusion Hub do vi phạm nghiêm trọng điều khoản sử dụng.
-    </p>
-    <div class="ip-badge">🔒 IP: ${ip}</div>
-    <p class="appeal">
-      Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên.<br/>
-    </p>
+    <div class="message">${messageHtml}</div>
+    
+    ${!isPermanent ? `
+    <div class="timer-container" id="countdown">
+      --:--
+    </div>
+    ` : ""}
+
+    <div>
+      <div class="ip-badge">🔒 IP: ${ip}</div>
+    </div>
+    <div class="appeal">
+      Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên.
+    </div>
   </div>
+
+  ${!isPermanent ? `
+  <script>
+    const expiresAt = parseInt("${expiresAtMs}", 10);
+    const countdownEl = document.getElementById("countdown");
+    
+    function updateTimer() {
+      const now = Date.now();
+      const diff = Math.max(0, Math.floor((expiresAt - now) / 1000));
+      
+      if (diff <= 0) {
+        countdownEl.innerText = "00:00";
+        window.location.reload();
+        return;
+      }
+      
+      const m = Math.floor(diff / 60).toString().padStart(2, "0");
+      const s = (diff % 60).toString().padStart(2, "0");
+      countdownEl.innerText = m + ":" + s;
+    }
+    
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  </script>
+  ` : ""}
 </body>
 </html>`);
     }

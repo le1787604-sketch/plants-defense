@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { db } from "./db";
 import { bannedIps } from "@shared/schema";
 import { logger } from "./logger";
+import { storage } from "./storage";
 
 /**
  * Production-grade sliding-window rate limiter.
@@ -96,20 +97,15 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-// ─── Auto-ban tracker ────────────────────────────────────────
-const violationTracker = new Map<string, { count: number; expiresAt: number; penaltyLevel: number }>();
-export const BANNED_CACHE = new Set<string>(); // Fast in-memory check for banned IPs
+export const BANNED_CACHE = new Set<string>(); // Keep exported for compatibility if needed, but not populated
 
 export async function banIpPermanently(ip: string, reason: string) {
-  if (BANNED_CACHE.has(ip)) return;
+  // Always invoke storage.banIp to calculate progressive counts
   BANNED_CACHE.add(ip);
-  logger.security(`PERMANENT-BAN triggered for IP: ${ip}. Reason: ${reason}`);
+  logger.security(`BAN triggered for IP: ${ip}. Reason: ${reason}`);
   try {
-    // Try to save to database for persistence
-    await db.insert(bannedIps).values({
-      ip,
-      reason: `[Auto-Ban] ${reason}`,
-    }).onConflictDoNothing();
+    // Rely on storage to manage progressive violation counts and expiresAt
+    await storage.banIp(ip, `[Auto-Ban] ${reason}`);
   } catch (error) {
     logger.error(`Failed to save banned IP to DB: ${error}`);
   }
@@ -126,10 +122,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
     if (options.skip?.(req)) return next();
 
     const ip = getClientIp(req);
-    // 1. Check if IP is already in our fast-ban cache
-    if (BANNED_CACHE.has(ip)) {
-      return res.status(403).json({ message: "IP của bạn đã bị cấm vĩnh viễn do lạm dụng hệ thống." });
-    }
+    // Removed BANNED_CACHE check to rely on the global IP ban check in index.ts which returns HTML UI
 
     const key = keyGen(req);
     const result = limiter.check(key);

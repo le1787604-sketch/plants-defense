@@ -159,6 +159,8 @@ export const bannedIps = pgTable("banned_ips", {
   id: serial("id").primaryKey(),
   ip: text("ip").notNull().unique(),
   reason: text("reason").notNull(),
+  violationCount: integer("violation_count").default(1).notNull(),
+  expiresAt: text("expires_at"), // Store unix timestamp as string, null means permanent
   createdAt: text("created_at"),
 });
 
