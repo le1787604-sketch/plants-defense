@@ -52,6 +52,7 @@ export interface IStorage {
   updateAdminSecret(id: number, secret: string): Promise<void>;
   countUsers(): Promise<number>;
   promoteToAdmin(email: string): Promise<boolean>;
+  deleteAllUsers(): Promise<void>;
 
   // Security
   banIp(ip: string, reason: string): Promise<void>;
@@ -170,6 +171,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.email, email.toLowerCase().trim()))
       .returning();
     return !!result;
+  }
+
+  async deleteAllUsers(): Promise<void> {
+    await db.delete(users);
   }
 
   async banIp(ip: string, reason: string): Promise<void> {

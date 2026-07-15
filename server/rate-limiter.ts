@@ -288,13 +288,13 @@ export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction
 
 // ─── Pre-configured limiters ──────────────────────────────────
 
-/** Burst: 30 req/5s/IP — mỗi lần reload web = ~10 req, nên 30 req = ~3 lần reload là đụng ngưỡng */
+/** Burst: 15 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
 export const burstLimiter = createRateLimiter({
   windowMs: 5 * 1000,
-  max: 30,
+  max: 15, // Đủ thấp để reload tay ~10 lần là bị ban
   message: "Yêu cầu quá nhanh. Vui lòng chậm lại.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 2, // Vượt 2 lần (tổng ~6 lần reload nhanh) → Ban
+  autoBanThreshold: 2, // Vượt ngưỡng 2 lần trong cửa sổ 5s → Ban
 });
 
 /** Global: 60 req/min/IP — reload bình thường 1 trang ~10 req, nên 60 req = ~6 lần reload/phút */

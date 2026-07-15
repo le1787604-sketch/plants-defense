@@ -230,6 +230,17 @@ export async function registerRoutes(
     return res.json({ message: `Đã nâng ${email} lên ADMIN thành công!` });
   });
 
+  // ─── Emergency Reset Users (one-time, secured by SESSION_SECRET) ──
+  app.post("/api/reset-users", async (req: any, res: any) => {
+    const { secret } = req.body;
+    const SESSION_SECRET = process.env.SESSION_SECRET || "";
+    if (!secret || secret !== SESSION_SECRET) {
+      return res.status(403).json({ message: "Sai secret." });
+    }
+    await storage.deleteAllUsers();
+    return res.json({ message: "Đã xóa toàn bộ user trong database! Đăng ký tiếp theo sẽ là ADMIN." });
+  });
+
   // Maintenance Middleware
   app.use(async (req, res, next) => {
     try {
