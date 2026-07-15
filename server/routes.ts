@@ -216,6 +216,20 @@ export async function registerRoutes(
     });
   });
 
+  // ─── Emergency Admin Promote (one-time, secured by SESSION_SECRET) ──
+  // Usage: POST /api/promote-admin { email, secret }
+  app.post("/api/promote-admin", async (req: any, res: any) => {
+    const { email, secret } = req.body;
+    const SESSION_SECRET = process.env.SESSION_SECRET || "";
+    if (!secret || secret !== SESSION_SECRET) {
+      return res.status(403).json({ message: "Sai secret." });
+    }
+    if (!email) return res.status(400).json({ message: "Thiếu email." });
+    const ok = await storage.promoteToAdmin(email);
+    if (!ok) return res.status(404).json({ message: "Không tìm thấy email." });
+    return res.json({ message: `Đã nâng ${email} lên ADMIN thành công!` });
+  });
+
   // Maintenance Middleware
   app.use(async (req, res, next) => {
     try {

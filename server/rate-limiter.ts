@@ -122,7 +122,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
     if (options.skip?.(req)) return next();
 
     const ip = getClientIp(req);
-    // Removed BANNED_CACHE check to rely on the global IP ban check in index.ts which returns HTML UI
+
+    // Fast in-memory check: if IP is banned, redirect so global middleware shows HTML ban page
+    if (BANNED_CACHE.has(ip)) {
+      // Return a redirect so browser reloads → global middleware catches it and shows HTML ban UI
+      return res.redirect(303, req.path);
+    }
 
     const key = keyGen(req);
     const result = limiter.check(key);
@@ -283,22 +288,22 @@ export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction
 
 // ─── Pre-configured limiters ──────────────────────────────────
 
-/** Burst: 15 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
+/** Burst: 30 req/5s/IP — mỗi lần reload web = ~10 req, nên 30 req = ~3 lần reload là đụng ngưỡng */
 export const burstLimiter = createRateLimiter({
   windowMs: 5 * 1000,
-  max: 15,
+  max: 30,
   message: "Yêu cầu quá nhanh. Vui lòng chậm lại.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 2, // Vi phạm 2 lần burst trong 5 phút -> Auto-Ban
+  autoBanThreshold: 2, // Vượt 2 lần (tổng ~6 lần reload nhanh) → Ban
 });
 
-/** Global: 100 req/min/IP */
+/** Global: 60 req/min/IP — reload bình thường 1 trang ~10 req, nên 60 req = ~6 lần reload/phút */
 export const globalLimiter = createRateLimiter({
   windowMs: 60 * 1000,
-  max: 100,
+  max: 60,
   message: "Quá nhiều request. Vui lòng thử lại sau 1 phút.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 3, // Vi phạm 3 lần global trong 5 phút -> Auto-Ban
+  autoBanThreshold: 2, // Vượt 2 lần trong 5 phút → Ban
 });
 
 /** Auth: 7 req/min/IP */

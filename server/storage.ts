@@ -51,6 +51,7 @@ export interface IStorage {
   createUser(user: InsertUser & { role?: "ADMIN" | "USER" }): Promise<User>;
   updateAdminSecret(id: number, secret: string): Promise<void>;
   countUsers(): Promise<number>;
+  promoteToAdmin(email: string): Promise<boolean>;
 
   // Security
   banIp(ip: string, reason: string): Promise<void>;
@@ -161,6 +162,14 @@ export class DatabaseStorage implements IStorage {
 
   async updateAdminSecret(id: number, secret: string): Promise<void> {
     await db.update(users).set({ adminSecret: secret }).where(eq(users.id, id));
+  }
+
+  async promoteToAdmin(email: string): Promise<boolean> {
+    const [result] = await db.update(users)
+      .set({ role: "ADMIN" })
+      .where(eq(users.email, email.toLowerCase().trim()))
+      .returning();
+    return !!result;
   }
 
   async banIp(ip: string, reason: string): Promise<void> {
