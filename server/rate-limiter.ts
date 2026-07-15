@@ -297,6 +297,15 @@ export const burstLimiter = createRateLimiter({
   autoBanThreshold: 2, // Vượt ngưỡng 2 lần trong cửa sổ 5s → Ban
 });
 
+/** Page View: 10 req/5s/IP (ngăn chặn F5 spam trang chủ) */
+export const pageViewLimiter = createRateLimiter({
+  windowMs: 5 * 1000,
+  max: 10,
+  message: "Bạn đang tải lại trang quá nhanh. Vui lòng chờ.",
+  skip: (req) => req.path.startsWith("/api") || req.path.startsWith("/assets") || req.path.startsWith("/vite-hmr") || !!req.path.match(/\.(png|jpg|jpeg|gif|webp|svg|css|js|ico|woff2?)$/),
+  autoBanThreshold: 2,
+});
+
 /** Global: 60 req/min/IP — reload bình thường 1 trang ~10 req, nên 60 req = ~6 lần reload/phút */
 export const globalLimiter = createRateLimiter({
   windowMs: 60 * 1000,

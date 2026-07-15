@@ -6,7 +6,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { securityHeaders } from "./security";
 import { csrfCookieSetter, csrfProtection } from "./csrf";
-import { globalLimiter, burstLimiter, ipLockMiddleware } from "./rate-limiter";
+import { globalLimiter, burstLimiter, ipLockMiddleware, pageViewLimiter } from "./rate-limiter";
 import { requestLogger, logger } from "./logger";
 import { anomalyDetector } from "./anomaly-detector";
 import { storage } from "./storage";
@@ -291,6 +291,9 @@ app.use("/api", ipLockMiddleware);
 app.use("/api", burstLimiter, globalLimiter);
 app.use(csrfCookieSetter());
 app.use("/api", csrfProtection());
+
+// 9. Page View Limiter for HTML pages (blocks manual F5 spam)
+app.use(pageViewLimiter);
 
 // ─── Logging helper (kept for backward compat) ────────────────
 export function log(message: string, source = "express") {
