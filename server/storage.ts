@@ -157,8 +157,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async countUsers(): Promise<number> {
-    const [result] = await db.select({ count: sql<number>`count(*)` }).from(users);
-    return result.count;
+    const [result] = await db.select({ count: sql<number | string>`count(*)` }).from(users);
+    return Number(result.count || 0);
   }
 
   async updateAdminSecret(id: number, secret: string): Promise<void> {
