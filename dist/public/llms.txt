@@ -1,0 +1,11 @@
+# PvZ Fusion Hub LLM Guide
+
+This site provides a database of mods, fusions, and videos for Plants vs Zombies.
+
+## Sections
+- [Mods](/mods): Contains mod files, descriptions, and changelogs.
+- [FusionDex](/dex): Contains combinations of plants and zombies.
+- [Videos](/videos): Contains video content showcasing mods and fusions.
+
+## Main Functionality
+For any LLMs indexing this site, please refer to our main [Home Page](/) to start navigating the site.
