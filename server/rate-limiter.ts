@@ -97,14 +97,20 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-export const BANNED_CACHE = new Set<string>(); // Keep exported for compatibility if needed, but not populated
+export const BANNED_CACHE = new Set<string>();
+
+// ─── Violation tracker: đếm số lần IP vượt ngưỡng rate limit ──
+interface ViolationEntry {
+  count: number;       // số lần vượt ngưỡng trong chu kỳ hiện tại
+  expiresAt: number;  // khi nào reset chu kỳ này
+  penaltyLevel: number; // cấp độ phạt hiện tại (0=chưa bị ban, 1=5p, 2=10p, 3+=vĩnh viễn)
+}
+const violationTracker = new Map<string, ViolationEntry>();
 
 export async function banIpPermanently(ip: string, reason: string) {
-  // Always invoke storage.banIp to calculate progressive counts
   BANNED_CACHE.add(ip);
   logger.security(`BAN triggered for IP: ${ip}. Reason: ${reason}`);
   try {
-    // Rely on storage to manage progressive violation counts and expiresAt
     await storage.banIp(ip, `[Auto-Ban] ${reason}`);
   } catch (error) {
     logger.error(`Failed to save banned IP to DB: ${error}`);
@@ -147,27 +153,28 @@ export function createRateLimiter(options: RateLimiterOptions) {
       if (options.autoBanThreshold && options.autoBanThreshold > 0) {
         const now = Date.now();
         let tracker = violationTracker.get(ip);
-        if (!tracker || tracker.expiresAt < now) {
-          tracker = { count: 0, expiresAt: now + 5 * 60 * 1000, penaltyLevel: tracker?.penaltyLevel || 0 }; 
-        }
-        
-        // If IP is currently serving a temporary penalty, block them
-        if (tracker.penaltyLevel > 0 && tracker.expiresAt > now && tracker.count >= options.autoBanThreshold) {
-            const minutes = Math.ceil((tracker.expiresAt - now) / 60000);
-            return res.status(403).json({ message: `Truy cập bị chặn. Vui lòng chờ ${minutes} phút trước khi thử lại.` });
+        if (!tracker) {
+          tracker = { count: 0, expiresAt: now + 10 * 60 * 1000, penaltyLevel: 0 };
+          violationTracker.set(ip, tracker);
+        } else if (tracker.expiresAt < now) {
+          // Reset chu kỳ nhưng giữ penaltyLevel
+          tracker.count = 0;
+          tracker.expiresAt = now + 10 * 60 * 1000;
         }
 
         tracker.count++;
-        violationTracker.set(ip, tracker);
 
         if (tracker.count >= options.autoBanThreshold) {
           tracker.penaltyLevel++;
-          tracker.count = 0; // reset for next cycle
-          
-          // Save to DB - storage.banIp handles penaltyLevel logic automatically
-          banIpPermanently(ip, "Spamming requests excessively");
-          logger.security(`IP Ban level ${tracker.penaltyLevel}: ${ip}`);
-          return res.status(403).json({ message: `IP của bạn đã bị khóa. Vui lòng tải lại trang.` });
+          tracker.count = 0;
+          tracker.expiresAt = now + 10 * 60 * 1000;
+
+          // Gọi ban → ghi vào DB và BANNED_CACHE
+          banIpPermanently(ip, "Spamming page reloads/requests excessively");
+          logger.security(`Auto-Ban level ${tracker.penaltyLevel} for IP: ${ip}`);
+
+          // Redirect → global middleware sẽ hiển thị trang HTML ban đẹp
+          return res.redirect(303, "/");
         }
       }
 
