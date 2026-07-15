@@ -288,22 +288,27 @@ export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction
 
 // ─── Pre-configured limiters ──────────────────────────────────
 
-/** Burst: 15 req/5s/IP (ngăn chặn F5 spam hoặc tool click liên tục) */
+/** Burst: 15 req/5s/IP — chỉ tính /api requests */
 export const burstLimiter = createRateLimiter({
   windowMs: 5 * 1000,
-  max: 15, // Đủ thấp để reload tay ~10 lần là bị ban
+  max: 15,
   message: "Yêu cầu quá nhanh. Vui lòng chậm lại.",
   skip: (req) => req.path === "/api/health" || req.path.startsWith("/vite-hmr"),
-  autoBanThreshold: 2, // Vượt ngưỡng 2 lần trong cửa sổ 5s → Ban
+  autoBanThreshold: 2,
 });
 
-/** Page View: 10 req/5s/IP (ngăn chặn F5 spam trang chủ) */
+/** Page View: 6 lần tải trang trong 10 giây → vi phạm → ban tiến triển */
 export const pageViewLimiter = createRateLimiter({
-  windowMs: 5 * 1000,
-  max: 10,
+  windowMs: 10 * 1000,   // cửa sổ 10 giây
+  max: 6,                // >6 lần reload trong 10s là spam
   message: "Bạn đang tải lại trang quá nhanh. Vui lòng chờ.",
-  skip: (req) => req.path.startsWith("/api") || req.path.startsWith("/assets") || req.path.startsWith("/vite-hmr") || !!req.path.match(/\.(png|jpg|jpeg|gif|webp|svg|css|js|ico|woff2?)$/),
-  autoBanThreshold: 2,
+  // Chỉ đếm request trang HTML, bỏ qua assets, api, dev HMR
+  skip: (req) =>
+    req.path.startsWith("/api") ||
+    req.path.startsWith("/assets") ||
+    req.path.startsWith("/vite-hmr") ||
+    !!req.path.match(/\.(png|jpg|jpeg|gif|webp|svg|css|js|ico|woff|woff2|ttf|eot|map)$/),
+  autoBanThreshold: 2,  // vi phạm 2 lần → ban IP tiến triển (5p → 10p → vĩnh viễn)
 });
 
 /** Global: 60 req/min/IP — reload bình thường 1 trang ~10 req, nên 60 req = ~6 lần reload/phút */
