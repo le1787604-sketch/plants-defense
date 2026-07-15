@@ -299,6 +299,17 @@ export const burstLimiter = createRateLimiter({
   autoBanThreshold: 2,
 });
 
+// ─── Unban helper for admin endpoints ─────────────────────────
+export function unbanIpFromCache(ip: string) {
+  BANNED_CACHE.delete(ip);
+  violationTracker.delete(ip);
+}
+
+export function unbanAllIpsFromCache() {
+  BANNED_CACHE.clear();
+  violationTracker.clear();
+}
+
 /** Page View: 6 lần tải trang trong 10 giây → vi phạm → ban tiến triển */
 export const pageViewLimiter = createRateLimiter({
   windowMs: 10 * 1000,   // cửa sổ 10 giây

@@ -150,9 +150,11 @@ export default function Admin() {
   const { data: secretData } = useQuery<{ secret: string | null }>({
     queryKey: ["/api/2fa/secret"],
   });
-  const { data: bannedIps } = useQuery<{ id: number, ip: string, reason: string, createdAt: string }[]>({
-    queryKey: ["/api/security/banned-ips"],
+  const { data: bannedIps, refetch: refetchBannedIps } = useQuery<{ id: number, ip: string, reason: string, violationCount: number, expiresAt: string | null, createdAt: string }[]>({
+    queryKey: ["/api/admin/banned-ips"],
+    refetchInterval: 10000,
   });
+  const [ipSearchQuery, setIpSearchQuery] = React.useState("");
   const [adminSecretStr, setAdminSecretStr] = React.useState("");
 
   React.useEffect(() => {
@@ -176,22 +178,46 @@ export default function Admin() {
 
   const unbanIpMutation = useMutation({
     mutationFn: async (ip: string) => {
-      await apiRequest("DELETE", `/api/security/banned-ips/${encodeURIComponent(ip)}`);
+      await apiRequest("POST", "/api/admin/unban-ip", { ip });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/security/banned-ips"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/banned-ips"] });
       toast({ title: "Thành công", description: "Đã gỡ ban IP." });
     },
   });
 
   const unbanAllMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("DELETE", "/api/security/banned-ips");
+      await apiRequest("POST", "/api/admin/unban-all");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/security/banned-ips"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/banned-ips"] });
       toast({ title: "Đã xóa tất cả", description: "Đã gỡ ban toàn bộ IP trong danh sách." });
     },
+  });
+
+  // Ban Contact Info
+  const { data: banContactInfoData } = useQuery<{ value: string }>({
+    queryKey: ["/api/settings/ban_contact_info"],
+    queryFn: async () => {
+      try {
+        const res = await apiRequest("GET", "/api/settings/ban_contact_info");
+        return res.json();
+      } catch { return { value: "" }; }
+    },
+  });
+  const [banContactInfo, setBanContactInfo] = React.useState("");
+  React.useEffect(() => {
+    if (banContactInfoData?.value !== undefined && !banContactInfo) {
+      setBanContactInfo(banContactInfoData.value);
+    }
+  }, [banContactInfoData]);
+  const saveBanContactInfo = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/settings/ban_contact_info", { value: banContactInfo });
+    },
+    onSuccess: () => toast({ title: "Đã lưu", description: "Thông tin liên hệ ban đã được cập nhật." }),
+    onError: (e: any) => toast({ title: "Lỗi", description: e.message, variant: "destructive" }),
   });
 
   // Servers state
@@ -827,6 +853,35 @@ export default function Admin() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Ban Contact Info */}
+                  <div className="p-6 bg-card rounded-2xl border border-white/10 shadow-xl space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold flex items-center gap-2 mb-1">
+                        <Shield className="h-5 w-5 text-destructive" /> Thông tin liên hệ khi bị Ban
+                      </h3>
+                      <p className="text-sm text-muted-foreground">Nội dung này sẽ hiển thị trên tất cả trang ban (xanh/vàng/đỏ) để người dùng biết cách kháng cáo. Hỗ trợ HTML đơn giản (link, chữ in đậm...).</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">Nội dung liên hệ</Label>
+                      <textarea
+                        value={banContactInfo}
+                        onChange={e => setBanContactInfo(e.target.value)}
+                        placeholder={`Ví dụ: Liên hệ Admin qua email: <a href="mailto:admin@example.com">admin@example.com</a> hoặc <a href="https://fb.com/yourprofile" target="_blank">Facebook cá nhân</a>`}
+                        rows={4}
+                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:border-primary/50"
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        className="glow-green rounded-xl"
+                        disabled={saveBanContactInfo.isPending}
+                        onClick={() => saveBanContactInfo.mutate()}
+                      >
+                        Lưu thông tin liên hệ
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               </TabsContent>
 
@@ -882,61 +937,104 @@ export default function Admin() {
 
                   {/* Banned IPs */}
                   <div className="p-6 bg-card rounded-2xl border border-white/10 shadow-xl space-y-4">
-                    <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start justify-between gap-4 flex-wrap">
                       <div>
                         <h3 className="text-lg font-bold flex items-center gap-2 mb-1 text-destructive">
-                          <XCircle className="h-5 w-5 text-destructive" /> Danh sách IP bị cấm
+                          <XCircle className="h-5 w-5 text-destructive" /> Theo Dõi IP Bị Ban
                         </h3>
-                        <p className="text-sm text-muted-foreground">Các địa chỉ IP này đã bị khóa vĩnh viễn do vi phạm điều khoản sử dụng.</p>
+                        <p className="text-sm text-muted-foreground">Xem lý do bị ban, thời gian hết hạn và gỡ ban cho người dùng.</p>
                       </div>
-                      {(bannedIps ?? []).length > 0 && (
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="shrink-0"
-                          disabled={unbanAllMutation.isPending}
-                          onClick={() => {
-                            if (confirm(`Bạn có chắc muốn gỡ ban tất cả ${bannedIps?.length} IP không?`)) {
-                              unbanAllMutation.mutate();
-                            }
-                          }}
-                        >
-                          🗑️ Xóa tất cả ({bannedIps?.length})
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" className="rounded-xl" onClick={() => refetchBannedIps()}>
+                          <RefreshCw className="h-3.5 w-3.5 mr-1" /> Làm mới
                         </Button>
-                      )}
+                        {(bannedIps ?? []).length > 0 && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="shrink-0"
+                            disabled={unbanAllMutation.isPending}
+                            onClick={() => {
+                              if (confirm(`Bạn có chắc muốn gỡ ban tất cả ${bannedIps?.length} IP không?`)) {
+                                unbanAllMutation.mutate();
+                              }
+                            }}
+                          >
+                            🗑️ Gỡ tất cả ({bannedIps?.length})
+                          </Button>
+                        )}
+                      </div>
                     </div>
+
+                    {/* Search */}
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                      <Input
+                        value={ipSearchQuery}
+                        onChange={e => setIpSearchQuery(e.target.value)}
+                        placeholder="Tìm kiếm theo IP hoặc lý do..."
+                        className="pl-9 bg-white/5 border-white/10 h-10 rounded-xl"
+                      />
+                    </div>
+
                     <div className="rounded-2xl border border-white/10 overflow-hidden">
                       <table className="w-full text-sm">
                         <thead className="bg-card/60 border-b border-white/10">
                           <tr>
-                            <th className="text-left px-5 py-3 font-semibold text-muted-foreground">IP</th>
-                            <th className="text-left px-5 py-3 font-semibold text-muted-foreground">Lý do</th>
-                            <th className="text-left px-5 py-3 font-semibold text-muted-foreground">Thời gian</th>
-                            <th className="text-right px-5 py-3 font-semibold text-muted-foreground">Bỏ cấm</th>
+                            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">IP</th>
+                            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Lý do</th>
+                            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Vi phạm</th>
+                            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Hết hạn</th>
+                            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Ngày ban</th>
+                            <th className="text-right px-4 py-3 font-semibold text-muted-foreground">Hành động</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {(bannedIps ?? []).length === 0 && (
-                            <tr><td colSpan={4} className="text-center py-10 text-muted-foreground">Không có IP nào bố cấm</td></tr>
-                          )}
-                          {(bannedIps ?? []).map(b => (
-                            <tr key={b.id} className="border-b border-white/5 last:border-0">
-                              <td className="px-5 py-3 font-semibold font-mono text-xs">{b.ip}</td>
-                              <td className="px-5 py-3 text-muted-foreground">{b.reason}</td>
-                              <td className="px-5 py-3 text-muted-foreground">{new Date(b.createdAt).toLocaleString('vi-VN')}</td>
-                              <td className="px-5 py-3 text-right">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-primary hover:text-primary hover:bg-primary/10"
-                                  onClick={() => unbanIpMutation.mutate(b.ip)}
-                                  disabled={unbanIpMutation.isPending}
-                                >
-                                  Gỡ Ban
-                                </Button>
-                              </td>
-                            </tr>
-                          ))}
+                          {(() => {
+                            const filtered = (bannedIps ?? []).filter(b =>
+                              b.ip.includes(ipSearchQuery) ||
+                              (b.reason ?? "").toLowerCase().includes(ipSearchQuery.toLowerCase())
+                            );
+                            if (filtered.length === 0) return (
+                              <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">
+                                {ipSearchQuery ? `Không tìm thấy IP khớp với "${ipSearchQuery}"` : "Không có IP nào bị ban ✅"}
+                              </td></tr>
+                            );
+                            return filtered.map(b => {
+                              const isPermanent = !b.expiresAt;
+                              const isExpired = b.expiresAt && Date.now() > parseInt(b.expiresAt);
+                              const expiresLabel = isPermanent
+                                ? <span className="text-destructive font-bold">Vĩnh viễn</span>
+                                : isExpired
+                                  ? <span className="text-muted-foreground italic">Đã hết hạn</span>
+                                  : <span className="text-yellow-400">{new Date(parseInt(b.expiresAt!)).toLocaleString('vi-VN')}</span>;
+                              const levelBadge = b.violationCount >= 3
+                                ? <span className="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-bold">🔴 L{b.violationCount}</span>
+                                : b.violationCount === 2
+                                  ? <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-500/20 text-yellow-400 font-bold">🟡 L{b.violationCount}</span>
+                                  : <span className="px-2 py-0.5 rounded-full text-xs bg-blue-500/20 text-blue-400 font-bold">🔵 L{b.violationCount}</span>;
+                              return (
+                                <tr key={b.id} className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]">
+                                  <td className="px-4 py-3 font-mono text-xs font-semibold">{b.ip}</td>
+                                  <td className="px-4 py-3 text-muted-foreground max-w-[180px] truncate" title={b.reason}>{b.reason || "—"}</td>
+                                  <td className="px-4 py-3">{levelBadge}</td>
+                                  <td className="px-4 py-3 text-xs">{expiresLabel}</td>
+                                  <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(b.createdAt).toLocaleString('vi-VN')}</td>
+                                  <td className="px-4 py-3 text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-primary hover:text-primary hover:bg-primary/10 rounded-xl"
+                                      onClick={() => unbanIpMutation.mutate(b.ip)}
+                                      disabled={unbanIpMutation.isPending}
+                                    >
+                                      Gỡ Ban
+                                    </Button>
+                                  </td>
+                                </tr>
+                              );
+                            });
+                          })()}
                         </tbody>
                       </table>
                     </div>

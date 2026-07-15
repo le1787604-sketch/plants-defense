@@ -933,6 +933,18 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // Ban Contact Info setting
+  app.get("/api/settings/ban_contact_info", async (_req, res) => {
+    const value = await storage.getSetting("ban_contact_info") ?? "";
+    res.json({ value });
+  });
+
+  app.post("/api/settings/ban_contact_info", requireAdmin, writeLimiter, async (req, res) => {
+    const { value } = req.body;
+    await storage.setSetting("ban_contact_info", value ?? "");
+    res.json({ success: true });
+  });
+
   // ─── Categories API (cached) ──────────────────────────────
   app.get("/api/categories", async (_req, res) => {
     const cached = cache.get<any[]>(CacheKeys.categories);
@@ -1423,6 +1435,46 @@ export async function registerRoutes(
 
   app.get("/api/channel-monitor/logs", requireAdmin, async (_req, res) => {
     res.json(getMonitorLogs());
+  });
+
+  // ─── IP Bans Management ───
+  app.get("/api/admin/banned-ips", requireAdmin, async (req, res) => {
+    try {
+      const bannedIps = await storage.getBannedIps();
+      res.json(bannedIps);
+    } catch (err) {
+      logger.error(`Error fetching banned IPs: ${err}`);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/unban-ip", requireAdmin, async (req, res) => {
+    try {
+      const { ip } = req.body;
+      if (!ip) return res.status(400).json({ message: "Thiếu địa chỉ IP." });
+      
+      await storage.unbanIp(ip);
+      const { unbanIpFromCache } = await import("./rate-limiter");
+      unbanIpFromCache(ip);
+      
+      logger.admin(`Admin ${req.user!.email} unbanned IP: ${ip}`);
+      res.json({ message: `Đã gỡ ban cho IP ${ip}` });
+    } catch (err) {
+      logger.error(`Error unbanning IP: ${err}`);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/unban-all", requireAdmin, async (req, res) => {
+    try {
+      await storage.unbanAllIps();
+      const { unbanAllIpsFromCache } = await import("./rate-limiter");
+      unbanAllIpsFromCache();
+      res.json({ message: "Đã gỡ ban cho tất cả IP." });
+    } catch (err) {
+      logger.error(`Error unbanning all IPs: ${err}`);
+      res.status(500).json({ message: "Internal server error" });
+    }
   });
 
   return httpServer;

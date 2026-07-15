@@ -74,6 +74,11 @@ app.use(async (req, res, next) => {
 
     const banStatus = await storage.getBanStatus(ip);
     if (banStatus) {
+      let banContactInfo = "";
+      try {
+        banContactInfo = await storage.getSetting("ban_contact_info");
+      } catch(e) {}
+      
       let title = "TÀI KHOẢN BỊ KHÓA VĨNH VIỄN";
       let messageHtml = `Địa chỉ IP của bạn đã bị <span style="color:#ef4444;font-weight:700;">cấm vĩnh viễn</span> do vi phạm nghiêm trọng điều khoản sử dụng.`;
       let primaryColor = "#dc2626";
@@ -245,6 +250,8 @@ app.use(async (req, res, next) => {
     </div>
     <div class="appeal">
       Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên.
+      ${banContactInfo ? '<div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px;">' + banContactInfo + '</div>' : ""}
+
     </div>
   </div>
 
