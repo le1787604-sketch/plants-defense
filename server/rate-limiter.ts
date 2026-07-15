@@ -122,18 +122,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
   const keyGen = options.keyGenerator || getClientIp;
   const message = options.message || "Too many requests, please try again later.";
 
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     // Admin bypass via signed cookie
     if (req.signedCookies?.admin_bypass === "true") return next();
     if (options.skip?.(req)) return next();
 
     const ip = getClientIp(req);
-
-    // Fast in-memory check: if IP is banned, redirect so global middleware shows HTML ban page
-    if (BANNED_CACHE.has(ip)) {
-      // Return a redirect so browser reloads → global middleware catches it and shows HTML ban UI
-      return res.redirect(303, req.path);
-    }
 
     const key = keyGen(req);
     const result = limiter.check(key);
@@ -170,11 +164,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
           tracker.expiresAt = now + 10 * 60 * 1000;
 
           // Gọi ban → ghi vào DB và BANNED_CACHE
-          banIpPermanently(ip, "Spamming page reloads/requests excessively");
+          await banIpPermanently(ip, "Spamming page reloads/requests excessively");
           logger.security(`Auto-Ban level ${tracker.penaltyLevel} for IP: ${ip}`);
 
           // Redirect → global middleware sẽ hiển thị trang HTML ban đẹp
-          return res.redirect(303, "/");
+          // Thêm query param để tránh cache của trình duyệt
+          return res.redirect(303, "/?banned=true&t=" + Date.now());
         }
       }
 
