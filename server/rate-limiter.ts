@@ -339,11 +339,6 @@ export const authLimiter = createRateLimiter({
   message: "Too many login attempts from this IP, please try again after 15 minutes",
 });
 
-export const forgotPasswordLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 3,
-  message: "Too many forgot password requests, please try again after 15 minutes",
-});
 
 /** Write operations: 40 req/min/IP */
 export const writeLimiter = createRateLimiter({

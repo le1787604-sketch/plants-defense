@@ -216,15 +216,6 @@ export async function registerRoutes(
     });
   });
 
-  // ─── Config (Public Env Vars) ───────────
-  app.get("/api/config", (_req, res) => {
-    // Trim string to remove accidental spaces or newlines pasted by user in dashboard
-    const clientId = process.env.VITE_GOOGLE_CLIENT_ID?.trim() || "";
-    res.json({
-      googleClientId: clientId,
-    });
-  });
-
   // ─── Emergency Admin Promote (one-time, secured by SESSION_SECRET) ──
   // Usage: POST /api/promote-admin { email, secret }
   app.post("/api/promote-admin", async (req: any, res: any) => {

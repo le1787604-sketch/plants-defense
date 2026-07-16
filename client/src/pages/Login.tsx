@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { GoogleLogin } from "@react-oauth/google";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -24,10 +22,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Lock, Mail, Loader2, LogIn, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { Lock, Mail, Loader2, LogIn, Eye, EyeOff } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
-
-import { useQuery } from "@tanstack/react-query";
 
 const loginSchema = z.object({
   email: z.string().email("Email không hợp lệ"),
@@ -43,16 +39,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [requires2FA, setRequires2FA] = useState(false);
   const [secret2FA, setSecret2FA] = useState("");
-
-  const { data: config } = useQuery({
-    queryKey: ["/api/config"],
-  });
-
-  const [isForgotPassword, setIsForgotPassword] = useState(false);
-  const [forgotStep, setForgotStep] = useState<"email" | "otp" | "password">("email");
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [newPassword, setNewPassword] = useState("");
 
   const { t } = useLanguage();
 
@@ -122,57 +108,6 @@ export default function Login() {
     }
   }
 
-  async function handleGoogleSuccess(credentialResponse: any) {
-    try {
-      const res = await apiRequest("POST", "/api/auth/google", {
-        credential: credentialResponse.credential,
-      });
-      const user = await res.json();
-      queryClient.setQueryData(["/api/user"], user);
-      toast({ title: t("login.success"), description: t("login.welcome") });
-      setLocation("/admin");
-    } catch (err: any) {
-      toast({ variant: "destructive", title: "Lỗi", description: "Đăng nhập Google thất bại" });
-    }
-  }
-
-  async function handleForgotSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (forgotStep === "email") {
-      setIsLoading(true);
-      try {
-        await apiRequest("POST", "/api/auth/forgot-password", { email: forgotEmail });
-        toast({ title: "Gửi mã thành công", description: "Vui lòng kiểm tra email của bạn." });
-        setForgotStep("otp");
-      } catch (err: any) {
-        toast({ variant: "destructive", title: "Lỗi", description: err.message });
-      } finally {
-        setIsLoading(false);
-      }
-    } else if (forgotStep === "otp" || forgotStep === "password") {
-      if (forgotStep === "otp" && !otp) return toast({ variant: "destructive", title: "Lỗi", description: "Vui lòng nhập OTP" });
-      if (forgotStep === "otp" && otp) {
-        setForgotStep("password");
-        return;
-      }
-      
-      setIsLoading(true);
-      try {
-        await apiRequest("POST", "/api/auth/reset-password", { email: forgotEmail, otp, newPassword });
-        toast({ title: "Thành công", description: "Đã đổi mật khẩu. Bạn có thể đăng nhập ngay." });
-        setIsForgotPassword(false);
-        setForgotStep("email");
-        setForgotEmail("");
-        setOtp("");
-        setNewPassword("");
-      } catch (err: any) {
-        toast({ variant: "destructive", title: "Lỗi", description: err.message });
-      } finally {
-        setIsLoading(false);
-      }
-    }
-  }
-
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
       <Card className="w-full max-w-md border-white/5 bg-card/30 backdrop-blur-xl rounded-2xl">
@@ -217,33 +152,7 @@ export default function Login() {
               </Button>
               <Button type="button" variant="ghost" className="w-full" onClick={() => setRequires2FA(false)}>Quay lại</Button>
             </form>
-          ) : isForgotPassword ? (
-            <form onSubmit={handleForgotSubmit} className="space-y-4">
-              {forgotStep === "email" && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Email của bạn</label>
-                  <Input type="email" required placeholder="Nhập email..." value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
-                </div>
-              )}
-              {forgotStep === "otp" && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Mã OTP (6 số từ email)</label>
-                  <Input type="text" required placeholder="123456" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} />
-                </div>
-              )}
-              {forgotStep === "password" && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Mật khẩu mới</label>
-                  <Input type="password" required placeholder="••••••••" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-                </div>
-              )}
-              <Button type="submit" className="w-full h-11 text-lg font-bold glow-green rounded-xl" disabled={isLoading}>
-                {isLoading ? <Loader2 className="animate-spin" /> : forgotStep === "email" ? "Gửi mã" : forgotStep === "otp" ? "Xác nhận OTP" : "Đổi mật khẩu"}
-              </Button>
-              <Button type="button" variant="ghost" className="w-full" onClick={() => setIsForgotPassword(false)}>Hủy</Button>
-            </form>
           ) : (
-          <>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
@@ -317,51 +226,14 @@ export default function Login() {
                 </Button>
               </form>
             </Form>
-            
-            <div className="mt-4 flex flex-col items-center gap-3">
-              <button 
-                type="button" 
-                onClick={() => setIsForgotPassword(true)}
-                className="text-sm text-primary hover:text-primary/80 transition-colors"
-              >
-                Quên mật khẩu?
-              </button>
-
-              <div className="w-full relative py-2">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-white/10" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card/30 px-2 text-muted-foreground">Hoặc</span>
-                </div>
-              </div>
-
-              {config?.googleClientId ? (
-                <GoogleOAuthProvider clientId={config.googleClientId}>
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => toast({ variant: "destructive", title: "Lỗi", description: "Không thể kết nối Google" })}
-                    theme="filled_black"
-                    shape="rectangular"
-                    width="100%"
-                    text="continue_with"
-                  />
-                </GoogleOAuthProvider>
-              ) : (
-                <div className="w-full text-center text-xs text-red-500 bg-red-500/10 p-2 rounded">
-                  Chưa cấu hình Google Client ID
-                </div>
-              )}
-            </div>
-
-            <div className="mt-5 text-center text-sm text-muted-foreground border-t border-white/5 pt-5">
-              Chưa có tài khoản?{" "}
-              <Link href="/register" className="text-primary hover:text-primary/80 font-semibold transition-colors">
-                Đăng ký ngay
-              </Link>
-            </div>
-          </>
           )}
+
+          <div className="mt-5 text-center text-sm text-muted-foreground border-t border-white/5 pt-5">
+            Chưa có tài khoản?{" "}
+            <Link href="/register" className="text-primary hover:text-primary/80 font-semibold transition-colors">
+              Đăng ký ngay
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>
