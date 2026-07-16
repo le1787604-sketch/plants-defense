@@ -329,14 +329,20 @@ export default function Login() {
                 </div>
               </div>
 
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={() => toast({ variant: "destructive", title: "Lỗi", description: "Không thể kết nối Google" })}
-                theme="filled_black"
-                shape="rectangular"
-                width="100%"
-                text="continue_with"
-              />
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={() => toast({ variant: "destructive", title: "Lỗi", description: "Không thể kết nối Google" })}
+                  theme="filled_black"
+                  shape="rectangular"
+                  width="100%"
+                  text="continue_with"
+                />
+              ) : (
+                <div className="w-full text-center text-xs text-red-500 bg-red-500/10 p-2 rounded">
+                  Chưa cấu hình Google Client ID
+                </div>
+              )}
             </div>
 
             <div className="mt-5 text-center text-sm text-muted-foreground border-t border-white/5 pt-5">

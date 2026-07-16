@@ -391,12 +391,17 @@ export function setupAuth(app: Express) {
           },
         });
 
-        await transporter.sendMail({
-          from: `"Plants Defense" <${process.env.SMTP_EMAIL}>`,
-          to: email,
-          subject: "Mã Khôi Phục Mật Khẩu - Plants Defense",
-          html: `<p>Xin chào,</p><p>Mã khôi phục mật khẩu (OTP) của bạn là: <strong>${otp}</strong></p><p>Mã này sẽ hết hạn sau 15 phút. Vui lòng không chia sẻ cho bất kỳ ai.</p>`,
-        });
+        try {
+          await transporter.sendMail({
+            from: `"Plants Defense" <${process.env.SMTP_EMAIL}>`,
+            to: email,
+            subject: "Mã Khôi Phục Mật Khẩu - Plants Defense",
+            html: `<p>Xin chào,</p><p>Mã khôi phục mật khẩu (OTP) của bạn là: <strong>${otp}</strong></p><p>Mã này sẽ hết hạn sau 15 phút. Vui lòng không chia sẻ cho bất kỳ ai.</p>`,
+          });
+        } catch (mailError) {
+          logger.error(`Failed to send OTP email to ${email}: ${mailError}`);
+          return res.status(500).json({ message: "Máy chủ gửi mail đang bị lỗi cấu hình (Lỗi kết nối Gmail). Vui lòng liên hệ Admin để sửa cấu hình SMTP." });
+        }
       }
 
       res.json({ message: "Nếu email tồn tại, một mã OTP sẽ được gửi." });
