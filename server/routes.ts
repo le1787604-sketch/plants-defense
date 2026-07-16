@@ -18,7 +18,7 @@ import {
 import { api } from "@shared/routes";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { sanitizeObject, sanitizeString } from "./sanitize";
-import { writeLimiter, uploadLimiter } from "./rate-limiter";
+import { writeLimiter, uploadLimiter, unbanIpFromCache, unbanAllIpsFromCache } from "./rate-limiter";
 import { cache, CacheKeys, CacheTTL } from "./cache";
 import { logger } from "./logger";
 import { getAnomalyStats } from "./anomaly-detector";
@@ -1454,7 +1454,6 @@ export async function registerRoutes(
       if (!ip) return res.status(400).json({ message: "Thiếu địa chỉ IP." });
       
       await storage.unbanIp(ip);
-      const { unbanIpFromCache } = await import("./rate-limiter");
       unbanIpFromCache(ip);
       
       logger.admin(`Admin ${req.user!.email} unbanned IP: ${ip}`);
@@ -1468,7 +1467,6 @@ export async function registerRoutes(
   app.post("/api/admin/unban-all", requireAdmin, async (req, res) => {
     try {
       await storage.unbanAllIps();
-      const { unbanAllIpsFromCache } = await import("./rate-limiter");
       unbanAllIpsFromCache();
       res.json({ message: "Đã gỡ ban cho tất cả IP." });
     } catch (err) {

@@ -184,6 +184,9 @@ export default function Admin() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/banned-ips"] });
       toast({ title: "Thành công", description: "Đã gỡ ban IP." });
     },
+    onError: (err: any) => {
+      toast({ title: "Lỗi", description: err.message, variant: "destructive" });
+    },
   });
 
   const unbanAllMutation = useMutation({
@@ -193,6 +196,9 @@ export default function Admin() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/banned-ips"] });
       toast({ title: "Đã xóa tất cả", description: "Đã gỡ ban toàn bộ IP trong danh sách." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Lỗi", description: err.message, variant: "destructive" });
     },
   });
 
