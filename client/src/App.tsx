@@ -50,6 +50,34 @@ function ScrollToTop() {
   return null;
 }
 
+function GlobalPrefetch() {
+  React.useEffect(() => {
+    const handleMouseOver = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const link = target.closest("a");
+      if (link && link.href) {
+        try {
+          const url = new URL(link.href);
+          if (url.origin === window.location.origin) {
+            const p = url.pathname;
+            if (p.startsWith("/admin")) import("@/pages/Admin");
+            else if (p === "/videos") import("@/pages/Videos");
+            else if (p === "/login") import("@/pages/Login");
+            else if (p === "/register") import("@/pages/Register");
+            else if (p === "/settings") import("@/pages/Settings");
+            else if (p.startsWith("/mods/")) import("@/pages/ModDetail");
+            else if (p.startsWith("/fusions/")) import("@/pages/FusionDetail");
+            else if (p.startsWith("/category/")) import("@/pages/CategoryPage");
+          }
+        } catch {}
+      }
+    };
+    document.addEventListener("mouseover", handleMouseOver, { passive: true });
+    return () => document.removeEventListener("mouseover", handleMouseOver);
+  }, []);
+  return null;
+}
+
 function Router() {
   const { sidebarCollapsed } = useSettings();
   const [lockedOut, setLockedOut] = useState<{ message: string } | null>(null);
@@ -104,6 +132,7 @@ function Router() {
         <Navigation />
         <main className="flex-1">
           <ScrollToTop />
+          <GlobalPrefetch />
           <PageTransition>
             <React.Suspense fallback={<PageSkeleton />}>
               <Switch>

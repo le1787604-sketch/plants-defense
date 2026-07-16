@@ -132,10 +132,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
-  // Static folder for uploaded assets
+  // Static folder for uploaded assets with 30-day cache
   app.use(
     "/api/uploads",
-    express.static(path.join(process.cwd(), "client/public/uploads")),
+    express.static(path.join(process.cwd(), "client/public/uploads"), { maxAge: "30d" }),
   );
 
   // Ensure upload folder exists (multer will error if missing)

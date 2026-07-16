@@ -170,7 +170,10 @@ export function FileUploadField({
                 )}
               >
                 {upload.isPending ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  <div className="flex flex-col items-center justify-center gap-0.5">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mb-1" />
+                    <span className="text-[10px] text-primary font-bold">{upload.progress}%</span>
+                  </div>
                 ) : (
                   <>
                     <ImagePlus className="h-4 w-4 text-muted-foreground/60" />
@@ -263,9 +266,9 @@ export function FileUploadField({
               onClick={() => inputRef.current?.click()}
             >
               {upload.isPending ? (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 text-sm font-semibold text-primary">
                   <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  ...
+                  {upload.progress}%
                 </span>
               ) : (
                 <UploadCloud className="h-4 w-4" />

@@ -39,8 +39,8 @@ export default defineConfig({
         }
       }
     },
-    // Tắt nén code trên Render để tránh lỗi Out of Memory (OOM Kill 512MB RAM)
-    minify: process.env.RENDER === "true" ? false : "esbuild"
+    // Bật nén code (esbuild) để tối ưu bundle, nhưng thêm memory limit trong script build
+    minify: "esbuild"
   },
   server: {
     fs: {

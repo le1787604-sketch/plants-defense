@@ -3,54 +3,71 @@ import { useState, useCallback } from "react";
 export function useUploadFile() {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [progress, setProgress] = useState(0);
 
   const mutateAsync = useCallback(async (files: File | File[]): Promise<{ url?: string; urls?: string[] }> => {
     setIsPending(true);
     setError(null);
-    try {
-      const formData = new FormData();
-      const fileArray = Array.isArray(files) ? files : [files];
-      const isMultiple = fileArray.length > 1;
-      
-      if (isMultiple) {
-        // Multiple files → upload-multiple endpoint
-        fileArray.forEach(f => formData.append("files", f));
-      } else {
-        // Single file → single upload endpoint
-        formData.append("file", fileArray[0]);
-      }
+    setProgress(0);
+    return new Promise((resolve, reject) => {
+      try {
+        const formData = new FormData();
+        const fileArray = Array.isArray(files) ? files : [files];
+        const isMultiple = fileArray.length > 1;
+        
+        if (isMultiple) {
+          fileArray.forEach(f => formData.append("files", f));
+        } else {
+          formData.append("file", fileArray[0]);
+        }
 
-      const endpoint = isMultiple ? "/api/upload-multiple" : "/api/upload";
-      const response = await fetch(endpoint, {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
+        const endpoint = isMultiple ? "/api/upload-multiple" : "/api/upload";
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", endpoint, true);
+        xhr.withCredentials = true;
 
-      if (!response.ok) {
-        let errMessage = "Upload failed";
-        try {
-          const errData = await response.json();
-          if (errData.message) errMessage = errData.message;
-        } catch (e) {}
-        throw new Error(errMessage);
-      }
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const percentComplete = Math.round((event.loaded / event.total) * 100);
+            setProgress(percentComplete);
+          }
+        };
 
-      const data = await response.json();
-      
-      if (isMultiple) {
-        return { urls: data.urls as string[] };
-      } else {
-        return { url: data.url as string };
+        xhr.onload = () => {
+          setIsPending(false);
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              if (isMultiple) {
+                resolve({ urls: data.urls as string[] });
+              } else {
+                resolve({ url: data.url as string });
+              }
+            } catch (e) {
+              reject(new Error("Invalid response format"));
+            }
+          } else {
+            let errMessage = "Upload failed";
+            try {
+              const errData = JSON.parse(xhr.responseText);
+              if (errData.message) errMessage = errData.message;
+            } catch (e) {}
+            reject(new Error(errMessage));
+          }
+        };
+
+        xhr.onerror = () => {
+          setIsPending(false);
+          reject(new Error("Network error occurred during upload"));
+        };
+
+        xhr.send(formData);
+      } catch (err: any) {
+        setIsPending(false);
+        reject(err);
       }
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error("Upload failed");
-      setError(error);
-      throw error;
-    } finally {
-      setIsPending(false);
-    }
+    });
   }, []);
 
-  return { mutateAsync, isPending, error };
+  return { mutateAsync, isPending, error, progress };
 }

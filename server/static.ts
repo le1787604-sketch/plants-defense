@@ -10,7 +10,8 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  // Serve static files with 1-year cache (Vite hashes filenames so it's safe)
+  app.use(express.static(distPath, { maxAge: "1y" }));
 
   // fall through to index.html if the file doesn't exist
   app.use("/{*path}", (_req, res) => {
