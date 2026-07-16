@@ -17,6 +17,10 @@ export const users = pgTable("users", {
     .default("USER")
     .notNull(),
   adminSecret: text("admin_secret"),
+  googleId: text("google_id").unique(),
+  resetCode: text("reset_code"),
+  resetExpires: text("reset_expires"),
+  resetAttempts: integer("reset_attempts").default(0).notNull(),
   createdAt: text("created_at"),
 });
 

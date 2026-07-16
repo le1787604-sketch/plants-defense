@@ -333,11 +333,16 @@ export const globalLimiter = createRateLimiter({
   autoBanThreshold: 2, // Vượt 2 lần trong 5 phút → Ban
 });
 
-/** Auth: 7 req/min/IP */
 export const authLimiter = createRateLimiter({
-  windowMs: 60 * 1000,
-  max: 7,
-  message: "Quá nhiều lần đăng nhập. Vui lòng chờ 1 phút.",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many login attempts from this IP, please try again after 15 minutes",
+});
+
+export const forgotPasswordLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  message: "Too many forgot password requests, please try again after 15 minutes",
 });
 
 /** Write operations: 40 req/min/IP */

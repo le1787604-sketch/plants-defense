@@ -48,7 +48,8 @@ export interface IStorage {
   // Users
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
-  createUser(user: InsertUser & { role?: "ADMIN" | "USER" }): Promise<User>;
+  createUser(user: InsertUser & { role?: "ADMIN" | "USER", googleId?: string | null }): Promise<User>;
+  updateUser(id: number, updates: Partial<User>): Promise<User>;
   updateAdminSecret(id: number, secret: string): Promise<void>;
   countUsers(): Promise<number>;
   promoteToAdmin(email: string): Promise<boolean>;
@@ -159,6 +160,15 @@ export class DatabaseStorage implements IStorage {
   async countUsers(): Promise<number> {
     const [result] = await db.select({ count: sql<number | string>`count(*)` }).from(users);
     return Number(result.count || 0);
+  }
+
+  async updateUser(id: number, updates: Partial<User>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
+    return user;
   }
 
   async updateAdminSecret(id: number, secret: string): Promise<void> {

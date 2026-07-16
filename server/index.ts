@@ -22,7 +22,19 @@ pool.query(`
 `).then(() => {
   logger.info("DB migration: banned_ips columns ensured.");
 }).catch((err: unknown) => {
-  logger.error(`DB migration failed: ${err}`);
+  logger.error(`DB migration failed for banned_ips: ${err}`);
+});
+
+pool.query(`
+  ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE,
+    ADD COLUMN IF NOT EXISTS reset_code TEXT,
+    ADD COLUMN IF NOT EXISTS reset_expires TEXT,
+    ADD COLUMN IF NOT EXISTS reset_attempts INTEGER NOT NULL DEFAULT 0;
+`).then(() => {
+  logger.info("DB migration: users columns ensured.");
+}).catch((err: unknown) => {
+  logger.error(`DB migration failed for users: ${err}`);
 });
 
 // NODE_ENV is set by esbuild define at build time (production)
