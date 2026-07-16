@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -25,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Lock, Mail, Loader2, LogIn, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+
+import { useQuery } from "@tanstack/react-query";
 
 const loginSchema = z.object({
   email: z.string().email("Email không hợp lệ"),
@@ -40,6 +43,10 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [requires2FA, setRequires2FA] = useState(false);
   const [secret2FA, setSecret2FA] = useState("");
+
+  const { data: config } = useQuery({
+    queryKey: ["/api/config"],
+  });
 
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [forgotStep, setForgotStep] = useState<"email" | "otp" | "password">("email");
@@ -329,15 +336,17 @@ export default function Login() {
                 </div>
               </div>
 
-              {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={() => toast({ variant: "destructive", title: "Lỗi", description: "Không thể kết nối Google" })}
-                  theme="filled_black"
-                  shape="rectangular"
-                  width="100%"
-                  text="continue_with"
-                />
+              {config?.googleClientId ? (
+                <GoogleOAuthProvider clientId={config.googleClientId}>
+                  <GoogleLogin
+                    onSuccess={handleGoogleSuccess}
+                    onError={() => toast({ variant: "destructive", title: "Lỗi", description: "Không thể kết nối Google" })}
+                    theme="filled_black"
+                    shape="rectangular"
+                    width="100%"
+                    text="continue_with"
+                  />
+                </GoogleOAuthProvider>
               ) : (
                 <div className="w-full text-center text-xs text-red-500 bg-red-500/10 p-2 rounded">
                   Chưa cấu hình Google Client ID
