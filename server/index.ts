@@ -227,6 +227,34 @@ app.use(async (req, res, next) => {
       display: inline-block;
       letter-spacing: 2px;
     }
+    
+    /* Contact Box */
+    .contact-box {
+      margin-top: 16px;
+      padding: 14px 18px;
+      background: ${bgGlow};
+      border: 1px solid ${cardBorder};
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 500;
+      box-shadow: 0 0 15px ${bgGlow};
+      animation: contactPulse 2s infinite alternate;
+    }
+    .contact-box a {
+      color: #ffffff;
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: ${gradStart};
+      text-underline-offset: 4px;
+    }
+    .contact-box a:hover {
+      color: ${gradStart};
+    }
+    @keyframes contactPulse {
+      0% { box-shadow: 0 0 10px ${bgGlow}; border-color: rgba(255,255,255,0.1); }
+      100% { box-shadow: 0 0 25px ${cardBorder}; border-color: ${cardBorder}; }
+    }
   </style>
 </head>
 <body>
@@ -250,7 +278,7 @@ app.use(async (req, res, next) => {
     </div>
     <div class="appeal">
       Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên.
-      ${banContactInfo ? '<div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px;">' + banContactInfo + '</div>' : ""}
+      ${banContactInfo ? '<div class="contact-box">' + banContactInfo + '</div>' : ""}
 
     </div>
   </div>

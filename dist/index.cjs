@@ -448,6 +448,34 @@ Tr\u1EA3 v\u1EC1 \u0110\xDANG \u0110\u1ECANH D\u1EA0NG JSON (kh\xF4ng d\xF9ng ma
       display: inline-block;
       letter-spacing: 2px;
     }
+    
+    /* Contact Box */
+    .contact-box {
+      margin-top: 16px;
+      padding: 14px 18px;
+      background: ${f};
+      border: 1px solid ${d};
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 500;
+      box-shadow: 0 0 15px ${f};
+      animation: contactPulse 2s infinite alternate;
+    }
+    .contact-box a {
+      color: #ffffff;
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: ${l};
+      text-underline-offset: 4px;
+    }
+    .contact-box a:hover {
+      color: ${l};
+    }
+    @keyframes contactPulse {
+      0% { box-shadow: 0 0 10px ${f}; border-color: rgba(255,255,255,0.1); }
+      100% { box-shadow: 0 0 25px ${d}; border-color: ${d}; }
+    }
   </style>
 </head>
 <body>
@@ -471,7 +499,7 @@ Tr\u1EA3 v\u1EC1 \u0110\xDANG \u0110\u1ECANH D\u1EA0NG JSON (kh\xF4ng d\xF9ng ma
     </div>
     <div class="appeal">
       N\u1EBFu b\u1EA1n cho r\u1EB1ng \u0111\xE2y l\xE0 nh\u1EA7m l\u1EABn, h\xE3y li\xEAn h\u1EC7 qu\u1EA3n tr\u1ECB vi\xEAn.
-      ${o?'<div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px;">'+o+"</div>":""}
+      ${o?'<div class="contact-box">'+o+"</div>":""}
 
     </div>
   </div>
