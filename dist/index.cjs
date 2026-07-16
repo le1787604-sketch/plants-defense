@@ -461,6 +461,11 @@ Tr\u1EA3 v\u1EC1 \u0110\xDANG \u0110\u1ECANH D\u1EA0NG JSON (kh\xF4ng d\xF9ng ma
       font-weight: 500;
       box-shadow: 0 0 15px ${f};
       animation: contactPulse 2s infinite alternate;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      word-break: break-all;
     }
     .contact-box a {
       color: #ffffff;

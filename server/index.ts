@@ -240,6 +240,11 @@ app.use(async (req, res, next) => {
       font-weight: 500;
       box-shadow: 0 0 15px ${bgGlow};
       animation: contactPulse 2s infinite alternate;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      word-break: break-all;
     }
     .contact-box a {
       color: #ffffff;
