@@ -216,13 +216,6 @@ export async function registerRoutes(
     });
   });
 
-  // ─── Config (public env vars, read at runtime by frontend) ───
-  app.get("/api/config", (_req, res) => {
-    res.json({
-      googleClientId: (process.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
-    });
-  });
-
   // ─── Emergency Admin Promote (one-time, secured by SESSION_SECRET) ──
   // Usage: POST /api/promote-admin { email, secret }
   app.post("/api/promote-admin", async (req: any, res: any) => {
@@ -357,17 +350,17 @@ export async function registerRoutes(
                 </div>
                 <h1>Hệ Thống Đang Bảo Trì</h1>
                 <p>Website đang được nâng cấp để mang lại trải nghiệm tốt hơn. Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
-                ${servers.length > 0 ? \`
+                ${servers.length > 0 ? `
                 <div class="servers-card">
                   <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                     Máy Chủ Dự Phòng
                   </h2>
                   <div class="servers-list">
-                    \${serverRows}
+                    ${serverRows}
                   </div>
                 </div>
-                \` : ''}
+                ` : ''}
               </div>
             </body>
             </html>

@@ -19,7 +19,6 @@ import {
 import { SidebarContent } from "@/components/Sidebar";
 import { useSettings } from "@/hooks/use-settings";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import * as React from "react";
 
 export function Navigation() {
@@ -89,8 +88,6 @@ export function Navigation() {
         <div className="flex-1" />
 
         <div className="flex items-center gap-1.5">
-          <ThemeToggle />
-          
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
