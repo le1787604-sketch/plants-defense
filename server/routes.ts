@@ -274,10 +274,7 @@ export async function registerRoutes(
           const serverRows = servers.map(s => {
             const safeName = sanitizeString(s.name, 100);
             const safeUrl = sanitizeString(s.url, 500);
-            return `<a href="${safeUrl}" target="_blank" class="server-link">
-                      <span class="server-name">${safeName}</span>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                    </a>`;
+            return `<a href="${safeUrl}" target="_blank" class="server-link">${safeName}</a>`;
           }).join("");
 
           return res.status(503).send(`
@@ -288,77 +285,113 @@ export async function registerRoutes(
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <title>Hệ thống đang bảo trì - PvZ Fusion Hub</title>
               <style>
-                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
                 * { box-sizing: border-box; }
                 body { 
                   font-family: 'Inter', sans-serif; 
                   display: flex; flex-direction: column; align-items: center; justify-content: center; 
                   min-height: 100vh; margin: 0; 
-                  background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); 
-                  color: #f8fafc; text-align: center; padding: 20px; 
-                  position: relative; overflow: hidden;
+                  background-color: #0b0f15;
+                  background-image: 
+                    linear-gradient(rgba(34, 197, 94, 0.05) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(34, 197, 94, 0.05) 1px, transparent 1px);
+                  background-size: 40px 40px;
+                  color: #e2e8f0; text-align: center; padding: 20px; 
                 }
-                /* Animated background effects */
-                body::before {
-                  content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-                  background: radial-gradient(circle, rgba(34,197,94,0.1) 0%, transparent 60%);
-                  animation: pulse 10s ease-in-out infinite alternate; z-index: 0;
-                }
-                @keyframes pulse { 0% { transform: scale(0.8) translate(0,0); } 100% { transform: scale(1.2) translate(5%, 5%); } }
                 
-                .container { position: relative; z-index: 1; max-width: 500px; width: 100%; }
+                .card { 
+                  position: relative; z-index: 1; max-width: 480px; width: 100%; 
+                  background: rgba(11, 15, 21, 0.8);
+                  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+                  border: 1px solid rgba(34, 197, 94, 0.2);
+                  border-radius: 24px;
+                  padding: 40px 24px;
+                  box-shadow: 0 0 40px rgba(0,0,0,0.8), inset 0 0 20px rgba(34, 197, 94, 0.05);
+                  display: flex; flex-direction: column; align-items: center;
+                }
                 
                 .icon-wrapper {
-                  width: 80px; height: 80px; margin: 0 auto 24px;
-                  background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2);
-                  border-radius: 50%; display: flex; align-items: center; justify-content: center;
-                  box-shadow: 0 0 30px rgba(239, 68, 68, 0.2);
+                  margin: 0 auto 24px;
                 }
-                .icon-wrapper svg { color: #ef4444; width: 40px; height: 40px; }
-                
-                h1 { margin: 0 0 16px; font-size: 2rem; font-weight: 700; background: linear-gradient(to right, #f8fafc, #cbd5e1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-                p { color: #94a3b8; font-size: 1.1rem; line-height: 1.6; margin: 0 0 32px; }
-                
-                .servers-card {
-                  background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-                  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px;
-                  padding: 24px; text-align: left; box-shadow: 0 10px 40px -10px rgba(0,0,0,0.5);
+                .icon-wrapper svg { 
+                  color: #ef4444; width: 80px; height: 80px; 
+                  filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.6));
                 }
-                .servers-card h2 { margin: 0 0 20px; font-size: 1.1rem; color: #cbd5e1; font-weight: 600; display: flex; align-items: center; gap: 8px; }
                 
-                .servers-list { display: flex; flex-direction: column; gap: 12px; }
+                h1 { 
+                  margin: 0; font-size: 2.2rem; font-weight: 800; 
+                  color: #22c55e;
+                  text-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+                  text-transform: uppercase;
+                  letter-spacing: 1px;
+                }
+                
+                .subtitle {
+                  margin: 10px 0 20px;
+                  font-size: 1rem;
+                  color: #94a3b8;
+                  font-weight: 500;
+                  text-transform: uppercase;
+                  letter-spacing: 2px;
+                }
+
+                .divider {
+                  width: 40px;
+                  height: 4px;
+                  background-color: #22c55e;
+                  border-radius: 2px;
+                  margin: 0 auto 30px;
+                  box-shadow: 0 0 10px rgba(34, 197, 94, 0.6);
+                }
+                
+                p.desc { 
+                  color: #cbd5e1; font-size: 1.05rem; line-height: 1.6; margin: 0 0 30px; 
+                }
+                
+                .servers-list { display: flex; flex-direction: column; gap: 16px; width: 100%; }
                 .server-link {
-                  display: flex; align-items: center; justify-content: space-between;
-                  padding: 16px; background: rgba(15, 23, 42, 0.6);
-                  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px;
-                  color: #22c55e; text-decoration: none; font-weight: 500;
-                  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                  display: flex; align-items: center; justify-content: center;
+                  padding: 18px; 
+                  background: rgba(11, 15, 21, 0.6);
+                  border: 1px solid rgba(34, 197, 94, 0.3); 
+                  border-radius: 12px;
+                  color: #4ade80; text-decoration: none; font-weight: 600;
+                  transition: all 0.3s ease;
+                  font-size: 1.1rem;
+                  position: relative;
+                  overflow: hidden;
+                }
+                .server-link::before {
+                  content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+                  background: linear-gradient(90deg, transparent, rgba(34, 197, 94, 0.1), transparent);
+                  transition: all 0.5s ease;
                 }
                 .server-link:hover {
-                  background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.2);
-                  transform: translateY(-2px); box-shadow: 0 4px 12px rgba(34, 197, 94, 0.15);
-                  color: #4ade80;
+                  background: rgba(34, 197, 94, 0.1); 
+                  border-color: rgba(34, 197, 94, 0.6);
+                  box-shadow: 0 0 20px rgba(34, 197, 94, 0.2);
+                  transform: scale(1.02);
                 }
-                .server-link svg { opacity: 0.5; transition: opacity 0.3s, transform 0.3s; }
-                .server-link:hover svg { opacity: 1; transform: translate(2px, -2px); }
+                .server-link:hover::before {
+                  left: 100%;
+                }
               </style>
             </head>
             <body>
-              <div class="container">
+              <div class="card">
                 <div class="icon-wrapper">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                  <!-- Prohibition/Ban icon to match Access Denied -->
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
                 </div>
-                <h1>Hệ Thống Đang Bảo Trì</h1>
-                <p>Website đang được nâng cấp để mang lại trải nghiệm tốt hơn. Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
+                <h1>Hệ Thống</h1>
+                <div class="subtitle">Đang Bảo Trì</div>
+                <div class="divider"></div>
+                
+                <p class="desc">Website đang được nâng cấp để mang lại trải nghiệm tốt hơn.<br><br>Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
+                
                 ${servers.length > 0 ? `
-                <div class="servers-card">
-                  <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                    Máy Chủ Dự Phòng
-                  </h2>
-                  <div class="servers-list">
-                    ${serverRows}
-                  </div>
+                <div class="servers-list">
+                  ${serverRows}
                 </div>
                 ` : ''}
               </div>
