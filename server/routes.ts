@@ -325,16 +325,57 @@ export async function registerRoutes(
                 
                 .icon-wrapper {
                   margin: 0 auto 24px;
-                  animation: pulseIcon 2s ease-in-out infinite;
+                  position: relative;
+                  animation: iconGlitch 2.5s infinite;
                 }
                 .icon-wrapper svg { 
                   color: #ef4444; width: 84px; height: 84px; 
                   filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.8));
+                  position: relative;
+                }
+                .icon-wrapper::before, .icon-wrapper::after {
+                  content: '';
+                  position: absolute;
+                  top: 0; left: 0; width: 100%; height: 100%;
+                  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff0055' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'%3E%3C/circle%3E%3Cline x1='4.93' y1='4.93' x2='19.07' y2='19.07'%3E%3C/line%3E%3C/svg%3E") center/84px no-repeat;
+                  opacity: 0;
+                }
+                .icon-wrapper::before {
+                  animation: iconGhostRed 2.5s infinite;
+                  filter: drop-shadow(0 0 10px #ff0055);
+                }
+                .icon-wrapper::after {
+                  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300ffea' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'%3E%3C/circle%3E%3Cline x1='4.93' y1='4.93' x2='19.07' y2='19.07'%3E%3C/line%3E%3C/svg%3E");
+                  animation: iconGhostCyan 2.5s infinite;
+                  filter: drop-shadow(0 0 10px #00ffea);
                 }
 
-                @keyframes pulseIcon {
-                  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.6)); }
-                  50% { transform: scale(1.05); filter: drop-shadow(0 0 30px rgba(239, 68, 68, 1)); }
+                @keyframes iconGlitch {
+                  0%, 80%, 100% { transform: translate(0,0); filter: drop-shadow(0 0 20px rgba(239,68,68,0.8)); }
+                  81%  { transform: translate(-6px, 2px) skewX(-8deg); filter: drop-shadow(-4px 0 #ff0055) drop-shadow(4px 0 #00ffea); }
+                  83%  { transform: translate(6px, -2px) skewX(6deg);  filter: drop-shadow(4px 0 #ff0055) drop-shadow(-4px 0 #00ffea); }
+                  85%  { transform: translate(-3px, 3px) skewX(-3deg); filter: drop-shadow(-2px 0 #ff0055) drop-shadow(2px 0 #00ffea); }
+                  87%  { transform: translate(0,0); filter: drop-shadow(0 0 30px rgba(239,68,68,1)); }
+                  88%  { transform: translate(4px, -4px); filter: drop-shadow(3px 0 #ff0055); }
+                  90%  { transform: translate(0,0); filter: drop-shadow(0 0 20px rgba(239,68,68,0.8)); }
+                }
+                @keyframes iconGhostRed {
+                  0%, 80%, 100% { opacity: 0; transform: translate(0,0); }
+                  81%  { opacity: 0.7; transform: translate(-7px, 2px); }
+                  83%  { opacity: 0.7; transform: translate(7px, -2px); }
+                  85%  { opacity: 0.5; transform: translate(-3px, 0); }
+                  87%  { opacity: 0; }
+                  88%  { opacity: 0.6; transform: translate(5px, -5px); }
+                  90%  { opacity: 0; }
+                }
+                @keyframes iconGhostCyan {
+                  0%, 80%, 100% { opacity: 0; transform: translate(0,0); }
+                  81%  { opacity: 0.7; transform: translate(7px, -2px); }
+                  83%  { opacity: 0.7; transform: translate(-7px, 2px); }
+                  85%  { opacity: 0.5; transform: translate(3px, 0); }
+                  87%  { opacity: 0; }
+                  88%  { opacity: 0.6; transform: translate(-5px, 5px); }
+                  90%  { opacity: 0; }
                 }
                 
                 h1 {
@@ -366,25 +407,40 @@ export async function registerRoutes(
                   opacity: 0.8;
                 }
                 @keyframes glitchText {
-                  0%, 90%, 100% { text-shadow: 0 0 20px rgba(74,222,128,0.6); }
-                  92% { text-shadow: -4px 0 #ff0055, 4px 0 #00ffea; }
-                  94% { text-shadow: 4px 0 #ff0055, -4px 0 #00ffea; }
-                  96% { text-shadow: -4px 0 #ff0055, 4px 0 #00ffea; }
-                  98% { text-shadow: 0 0 20px rgba(74,222,128,0.6); }
+                  0%, 75%, 100% { text-shadow: 0 0 20px rgba(74,222,128,0.6); transform: none; }
+                  76%  { text-shadow: -6px 0 #ff0055, 6px 0 #00ffea; transform: skewX(-4deg) translateX(-3px); }
+                  77%  { text-shadow: 6px 0 #ff0055, -6px 0 #00ffea; transform: skewX(4deg)  translateX(3px); }
+                  78%  { text-shadow: -3px 0 #ff0055, 3px 0 #00ffea; transform: skewX(-2deg); }
+                  79%  { text-shadow: 0 0 20px rgba(74,222,128,0.6); transform: none; }
+                  80%  { text-shadow: -8px 0 #ff0055, 8px 0 #00ffea; transform: skewX(-6deg) translateX(-5px); }
+                  81%  { text-shadow: 0 0 20px rgba(74,222,128,0.6); transform: none; }
+                  95%  { text-shadow: -5px 0 #ff0055, 5px 0 #00ffea; transform: skewX(3deg); }
+                  96%  { text-shadow: 5px 0 #ff0055, -5px 0 #00ffea; transform: skewX(-3deg); }
+                  97%  { text-shadow: 0 0 20px rgba(74,222,128,0.6); transform: none; }
                 }
                 @keyframes glitchTop {
-                  0%, 90%, 100% { transform: translateX(0); opacity: 0; }
-                  92% { transform: translateX(-4px) skewX(-2deg); opacity: 0.85; }
-                  94% { transform: translateX(4px) skewX(2deg); opacity: 0.85; }
-                  96% { transform: translateX(-2px); opacity: 0.85; }
-                  98% { transform: translateX(0); opacity: 0; }
+                  0%, 75%, 100% { transform: translateX(0); opacity: 0; }
+                  76%  { transform: translateX(-8px) skewX(-6deg); opacity: 0.9; clip-path: polygon(0 0, 100% 0, 100% 40%, 0 40%); }
+                  77%  { transform: translateX(8px)  skewX(5deg);  opacity: 0.9; clip-path: polygon(0 10%, 100% 10%, 100% 50%, 0 50%); }
+                  78%  { transform: translateX(-4px) skewX(-2deg); opacity: 0.8; }
+                  79%  { transform: translateX(0); opacity: 0; }
+                  80%  { transform: translateX(-10px) skewX(-8deg); opacity: 0.95; clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%); }
+                  81%  { opacity: 0; }
+                  95%  { transform: translateX(-6px) skewX(-4deg); opacity: 0.85; }
+                  96%  { transform: translateX(6px)  skewX(4deg);  opacity: 0.85; }
+                  97%  { opacity: 0; }
                 }
                 @keyframes glitchBot {
-                  0%, 90%, 100% { transform: translateX(0); opacity: 0; }
-                  92% { transform: translateX(4px) skewX(2deg); opacity: 0.85; }
-                  94% { transform: translateX(-4px) skewX(-2deg); opacity: 0.85; }
-                  96% { transform: translateX(2px); opacity: 0.85; }
-                  98% { transform: translateX(0); opacity: 0; }
+                  0%, 75%, 100% { transform: translateX(0); opacity: 0; }
+                  76%  { transform: translateX(8px)  skewX(6deg);  opacity: 0.9; clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%); }
+                  77%  { transform: translateX(-8px) skewX(-5deg); opacity: 0.9; clip-path: polygon(0 55%, 100% 55%, 100% 100%, 0 100%); }
+                  78%  { transform: translateX(4px)  skewX(2deg);  opacity: 0.8; }
+                  79%  { opacity: 0; }
+                  80%  { transform: translateX(10px) skewX(8deg);  opacity: 0.95; clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%); }
+                  81%  { opacity: 0; }
+                  95%  { transform: translateX(6px)  skewX(4deg);  opacity: 0.85; }
+                  96%  { transform: translateX(-6px) skewX(-4deg); opacity: 0.85; }
+                  97%  { opacity: 0; }
                 }
 
                 .subtitle {
