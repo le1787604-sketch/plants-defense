@@ -416,6 +416,56 @@ export async function registerRoutes(
                 .server-link:hover::after {
                   width: 100%;
                 }
+                
+                .terminal-box {
+                  margin-top: 40px;
+                  width: 100%;
+                  background: #020408;
+                  border: 1px solid rgba(239, 68, 68, 0.3);
+                  border-radius: 8px;
+                  padding: 16px;
+                  padding-top: 36px;
+                  text-align: left;
+                  font-family: 'JetBrains Mono', monospace;
+                  font-size: 0.85rem;
+                  color: #ef4444;
+                  box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+                  position: relative;
+                  overflow: hidden;
+                }
+                .terminal-box::before {
+                  content: 'SYSTEM.LOG';
+                  position: absolute;
+                  top: 0; left: 0; right: 0;
+                  height: 24px;
+                  background: rgba(239, 68, 68, 0.15);
+                  border-bottom: 1px solid rgba(239, 68, 68, 0.3);
+                  display: flex;
+                  align-items: center;
+                  padding-left: 12px;
+                  font-size: 0.7rem;
+                  font-weight: 700;
+                  color: #f87171;
+                  letter-spacing: 2px;
+                }
+                .terminal-text {
+                  display: flex;
+                  flex-direction: column;
+                  gap: 8px;
+                }
+                .terminal-text span {
+                  opacity: 0;
+                  animation: typeError 0.1s forwards;
+                }
+                .terminal-text span:nth-child(1) { animation-delay: 0.5s; color: #94a3b8; }
+                .terminal-text span:nth-child(2) { animation-delay: 1.2s; }
+                .terminal-text span:nth-child(3) { animation-delay: 1.5s; color: #94a3b8; }
+                .terminal-text span:nth-child(4) { animation-delay: 2.1s; color: #facc15; }
+                
+                @keyframes typeError {
+                  from { opacity: 0; }
+                  to { opacity: 1; }
+                }
               </style>
             </head>
             <body>
@@ -435,6 +485,15 @@ export async function registerRoutes(
                   ${serverRows}
                 </div>
                 ` : ''}
+                
+                <div class="terminal-box">
+                  <div class="terminal-text">
+                    <span>> root@server:~# ./init_systems.sh</span>
+                    <span>[FATAL] Database connection refused.</span>
+                    <span>> root@server:~# check_status --all</span>
+                    <span>[WARN] MAINTENANCE_MODE is set to TRUE. Access denied.</span>
+                  </div>
+                </div>
               </div>
             </body>
             </html>
