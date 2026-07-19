@@ -337,14 +337,56 @@ export async function registerRoutes(
                   50% { transform: scale(1.05); filter: drop-shadow(0 0 30px rgba(239, 68, 68, 1)); }
                 }
                 
-                h1 { 
-                  margin: 0; font-size: 2.5rem; font-weight: 800; 
+                h1 {
+                  margin: 0; font-size: 2.5rem; font-weight: 800;
                   color: #4ade80;
-                  text-shadow: 0 0 20px rgba(74, 222, 128, 0.5), 0 0 40px rgba(34, 197, 94, 0.2);
                   text-transform: uppercase;
                   letter-spacing: 2px;
+                  position: relative;
+                  animation: glitchText 3s infinite;
                 }
-                
+                h1::before, h1::after {
+                  content: attr(data-text);
+                  position: absolute;
+                  top: 0; left: 0; width: 100%;
+                  overflow: hidden;
+                }
+                h1::before {
+                  color: #ff0055;
+                  animation: glitchTop 3s infinite;
+                  clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+                  transform: translateX(-3px);
+                  opacity: 0.8;
+                }
+                h1::after {
+                  color: #00ffea;
+                  animation: glitchBot 3s infinite;
+                  clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+                  transform: translateX(3px);
+                  opacity: 0.8;
+                }
+                @keyframes glitchText {
+                  0%, 90%, 100% { text-shadow: 0 0 20px rgba(74,222,128,0.6); }
+                  92% { text-shadow: -4px 0 #ff0055, 4px 0 #00ffea; }
+                  94% { text-shadow: 4px 0 #ff0055, -4px 0 #00ffea; }
+                  96% { text-shadow: -4px 0 #ff0055, 4px 0 #00ffea; }
+                  98% { text-shadow: 0 0 20px rgba(74,222,128,0.6); }
+                }
+                @keyframes glitchTop {
+                  0%, 90%, 100% { transform: translateX(0); opacity: 0; }
+                  92% { transform: translateX(-4px) skewX(-2deg); opacity: 0.85; }
+                  94% { transform: translateX(4px) skewX(2deg); opacity: 0.85; }
+                  96% { transform: translateX(-2px); opacity: 0.85; }
+                  98% { transform: translateX(0); opacity: 0; }
+                }
+                @keyframes glitchBot {
+                  0%, 90%, 100% { transform: translateX(0); opacity: 0; }
+                  92% { transform: translateX(4px) skewX(2deg); opacity: 0.85; }
+                  94% { transform: translateX(-4px) skewX(-2deg); opacity: 0.85; }
+                  96% { transform: translateX(2px); opacity: 0.85; }
+                  98% { transform: translateX(0); opacity: 0; }
+                }
+
                 .subtitle {
                   margin: 12px 0 24px;
                   font-family: 'JetBrains Mono', monospace;
@@ -355,15 +397,50 @@ export async function registerRoutes(
                   letter-spacing: 4px;
                   position: relative;
                   display: inline-block;
+                  animation: glitchSub 4s infinite;
                 }
-                
+                .subtitle::before {
+                  content: attr(data-text);
+                  position: absolute;
+                  top: 0; left: 0;
+                  color: #ff0055;
+                  animation: glitchSubSlide 4s infinite;
+                  opacity: 0;
+                }
+                @keyframes glitchSub {
+                  0%, 85%, 100% { clip-path: none; transform: none; }
+                  87% { clip-path: polygon(0 20%, 100% 20%, 100% 60%, 0 60%); transform: skewX(-5deg) translateX(3px); }
+                  89% { clip-path: polygon(0 0, 100% 0, 100% 40%, 0 40%); transform: skewX(3deg) translateX(-2px); }
+                  91% { clip-path: none; transform: none; }
+                }
+                @keyframes glitchSubSlide {
+                  0%, 85%, 100% { opacity: 0; }
+                  87% { opacity: 0.7; transform: translateX(-4px) skewX(-3deg); }
+                  90% { opacity: 0; }
+                }
                 .subtitle::after {
                   content: ''; position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
                   width: 6px; height: 16px; background-color: #4ade80;
                   animation: blink 1s step-end infinite;
                 }
-
                 @keyframes blink { 50% { opacity: 0; } }
+
+                .scanlines {
+                  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                  pointer-events: none; z-index: 0;
+                  background: repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0,0,0,0.08) 2px,
+                    rgba(0,0,0,0.08) 4px
+                  );
+                  animation: scanMove 8s linear infinite;
+                }
+                @keyframes scanMove {
+                  0% { background-position: 0 0; }
+                  100% { background-position: 0 100px; }
+                }
 
                 .divider {
                   width: 60px;
@@ -417,83 +494,41 @@ export async function registerRoutes(
                   width: 100%;
                 }
                 
-                .terminal-box {
-                  margin-top: 40px;
-                  width: 100%;
-                  background: #020408;
-                  border: 1px solid rgba(239, 68, 68, 0.3);
-                  border-radius: 8px;
-                  padding: 16px;
-                  padding-top: 36px;
-                  text-align: left;
-                  font-family: 'JetBrains Mono', monospace;
-                  font-size: 0.85rem;
-                  color: #ef4444;
-                  box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
-                  position: relative;
-                  overflow: hidden;
-                }
-                .terminal-box::before {
-                  content: 'SYSTEM.LOG';
-                  position: absolute;
-                  top: 0; left: 0; right: 0;
-                  height: 24px;
-                  background: rgba(239, 68, 68, 0.15);
-                  border-bottom: 1px solid rgba(239, 68, 68, 0.3);
-                  display: flex;
-                  align-items: center;
-                  padding-left: 12px;
-                  font-size: 0.7rem;
-                  font-weight: 700;
-                  color: #f87171;
-                  letter-spacing: 2px;
-                }
-                .terminal-text {
-                  display: flex;
-                  flex-direction: column;
-                  gap: 8px;
-                }
-                .terminal-text span {
+                .noise {
+                  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                  pointer-events: none; z-index: 0;
                   opacity: 0;
-                  animation: typeError 0.1s forwards;
+                  animation: noiseFlicker 6s steps(1) infinite;
+                  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+                  background-size: cover;
                 }
-                .terminal-text span:nth-child(1) { animation-delay: 0.5s; color: #94a3b8; }
-                .terminal-text span:nth-child(2) { animation-delay: 1.2s; }
-                .terminal-text span:nth-child(3) { animation-delay: 1.5s; color: #94a3b8; }
-                .terminal-text span:nth-child(4) { animation-delay: 2.1s; color: #facc15; }
-                
-                @keyframes typeError {
-                  from { opacity: 0; }
-                  to { opacity: 1; }
+                @keyframes noiseFlicker {
+                  0%, 90%, 100% { opacity: 0; }
+                  91% { opacity: 0.04; }
+                  93% { opacity: 0.02; }
+                  95% { opacity: 0.05; }
+                  97% { opacity: 0.02; }
                 }
               </style>
             </head>
             <body>
+              <div class="scanlines"></div>
+              <div class="noise"></div>
               <div class="card">
                 <div class="icon-wrapper">
-                  <!-- Prohibition/Ban icon to match Access Denied -->
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
                 </div>
-                <h1>Hệ Thống</h1>
-                <div class="subtitle">Đang Bảo Trì</div>
+                <h1 data-text="Hệ Thống">Hệ Thống</h1>
+                <div class="subtitle" data-text="Đang Bảo Trì">Đang Bảo Trì</div>
                 <div class="divider"></div>
                 
-                <p class="desc">Website đang được nâng cấp để mang lại trải nghiệm tốt hơn.<br><br>Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
+                <p class="desc">Website đang được nâng cấp để mang lại trải nghiệm tốt hơn.<br>Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
                 
                 ${servers.length > 0 ? `
                 <div class="servers-list">
                   ${serverRows}
                 </div>
                 ` : ''}
-                
-                <div class="terminal-box">
-                  <div class="terminal-text">
-                    <span>> root@server:~# ./init_systems.sh</span>
-                    <span>[FATAL] Database connection refused.</span>
-                    <span>> root@server:~# check_status --all</span>
-                    <span>[WARN] MAINTENANCE_MODE is set to TRUE. Access denied.</span>
-                  </div>
-                </div>
               </div>
             </body>
             </html>
