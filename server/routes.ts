@@ -284,95 +284,137 @@ export async function registerRoutes(
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <title>Hệ thống đang bảo trì - PvZ Fusion Hub</title>
               <style>
-                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
                 * { box-sizing: border-box; }
                 body { 
                   font-family: 'Inter', sans-serif; 
                   display: flex; flex-direction: column; align-items: center; justify-content: center; 
                   min-height: 100vh; margin: 0; 
-                  background-color: #0b0f15;
+                  background-color: #05070a;
                   background-image: 
-                    linear-gradient(rgba(34, 197, 94, 0.05) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(34, 197, 94, 0.05) 1px, transparent 1px);
-                  background-size: 40px 40px;
+                    linear-gradient(rgba(34, 197, 94, 0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(34, 197, 94, 0.03) 1px, transparent 1px);
+                  background-size: 50px 50px;
+                  background-position: center center;
+                  animation: bgScroll 20s linear infinite;
                   color: #e2e8f0; text-align: center; padding: 20px; 
+                  overflow: hidden;
+                }
+
+                @keyframes bgScroll {
+                  0% { background-position: 0 0; }
+                  100% { background-position: 50px 50px; }
                 }
                 
                 .card { 
-                  position: relative; z-index: 1; max-width: 480px; width: 100%; 
-                  background: rgba(11, 15, 21, 0.8);
-                  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-                  border: 1px solid rgba(34, 197, 94, 0.2);
+                  position: relative; z-index: 1; max-width: 500px; width: 100%; 
+                  background: rgba(8, 12, 17, 0.7);
+                  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+                  border: 1px solid rgba(34, 197, 94, 0.15);
                   border-radius: 24px;
-                  padding: 40px 24px;
-                  box-shadow: 0 0 40px rgba(0,0,0,0.8), inset 0 0 20px rgba(34, 197, 94, 0.05);
+                  padding: 48px 32px;
+                  box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.02);
                   display: flex; flex-direction: column; align-items: center;
+                }
+                
+                .card::before {
+                  content: ''; position: absolute; top: -1px; left: 10%; width: 80%; height: 2px;
+                  background: linear-gradient(90deg, transparent, rgba(34, 197, 94, 0.8), transparent);
+                  opacity: 0.5;
                 }
                 
                 .icon-wrapper {
                   margin: 0 auto 24px;
+                  animation: pulseIcon 2s ease-in-out infinite;
                 }
                 .icon-wrapper svg { 
-                  color: #ef4444; width: 80px; height: 80px; 
-                  filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.6));
+                  color: #ef4444; width: 84px; height: 84px; 
+                  filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.8));
+                }
+
+                @keyframes pulseIcon {
+                  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.6)); }
+                  50% { transform: scale(1.05); filter: drop-shadow(0 0 30px rgba(239, 68, 68, 1)); }
                 }
                 
                 h1 { 
-                  margin: 0; font-size: 2.2rem; font-weight: 800; 
-                  color: #22c55e;
-                  text-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
-                  text-transform: uppercase;
-                  letter-spacing: 1px;
-                }
-                
-                .subtitle {
-                  margin: 10px 0 20px;
-                  font-size: 1rem;
-                  color: #94a3b8;
-                  font-weight: 500;
+                  margin: 0; font-size: 2.5rem; font-weight: 800; 
+                  color: #4ade80;
+                  text-shadow: 0 0 20px rgba(74, 222, 128, 0.5), 0 0 40px rgba(34, 197, 94, 0.2);
                   text-transform: uppercase;
                   letter-spacing: 2px;
                 }
+                
+                .subtitle {
+                  margin: 12px 0 24px;
+                  font-family: 'JetBrains Mono', monospace;
+                  font-size: 0.95rem;
+                  color: #94a3b8;
+                  font-weight: 700;
+                  text-transform: uppercase;
+                  letter-spacing: 4px;
+                  position: relative;
+                  display: inline-block;
+                }
+                
+                .subtitle::after {
+                  content: ''; position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
+                  width: 6px; height: 16px; background-color: #4ade80;
+                  animation: blink 1s step-end infinite;
+                }
+
+                @keyframes blink { 50% { opacity: 0; } }
 
                 .divider {
-                  width: 40px;
-                  height: 4px;
-                  background-color: #22c55e;
+                  width: 60px;
+                  height: 3px;
+                  background: linear-gradient(90deg, transparent, #22c55e, transparent);
                   border-radius: 2px;
-                  margin: 0 auto 30px;
-                  box-shadow: 0 0 10px rgba(34, 197, 94, 0.6);
+                  margin: 0 auto 32px;
+                  box-shadow: 0 0 15px rgba(34, 197, 94, 0.8);
                 }
                 
                 p.desc { 
-                  color: #cbd5e1; font-size: 1.05rem; line-height: 1.6; margin: 0 0 30px; 
+                  color: #94a3b8; font-size: 1.05rem; line-height: 1.7; margin: 0 0 36px; 
+                  font-weight: 400;
                 }
                 
                 .servers-list { display: flex; flex-direction: column; gap: 16px; width: 100%; }
                 .server-link {
                   display: flex; align-items: center; justify-content: center;
-                  padding: 18px; 
-                  background: rgba(11, 15, 21, 0.6);
-                  border: 1px solid rgba(34, 197, 94, 0.3); 
-                  border-radius: 12px;
+                  padding: 16px; 
+                  background: rgba(11, 15, 21, 0.8);
+                  border: 1px solid rgba(34, 197, 94, 0.2); 
+                  border-radius: 14px;
                   color: #4ade80; text-decoration: none; font-weight: 600;
-                  transition: all 0.3s ease;
-                  font-size: 1.1rem;
+                  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                  font-size: 1.05rem;
                   position: relative;
                   overflow: hidden;
+                  letter-spacing: 0.5px;
                 }
                 .server-link::before {
                   content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
-                  background: linear-gradient(90deg, transparent, rgba(34, 197, 94, 0.1), transparent);
-                  transition: all 0.5s ease;
+                  background: linear-gradient(90deg, transparent, rgba(74, 222, 128, 0.15), transparent);
+                  transition: all 0.6s ease;
+                }
+                .server-link::after {
+                  content: ''; position: absolute; bottom: 0; left: 0; width: 0%; height: 2px;
+                  background-color: #4ade80;
+                  transition: width 0.4s ease;
                 }
                 .server-link:hover {
-                  background: rgba(34, 197, 94, 0.1); 
-                  border-color: rgba(34, 197, 94, 0.6);
-                  box-shadow: 0 0 20px rgba(34, 197, 94, 0.2);
-                  transform: scale(1.02);
+                  background: rgba(20, 30, 25, 0.9); 
+                  border-color: rgba(74, 222, 128, 0.5);
+                  box-shadow: 0 10px 30px rgba(34, 197, 94, 0.15);
+                  transform: translateY(-4px);
+                  color: #ffffff;
                 }
                 .server-link:hover::before {
                   left: 100%;
+                }
+                .server-link:hover::after {
+                  width: 100%;
                 }
               </style>
             </head>
