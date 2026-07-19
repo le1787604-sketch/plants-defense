@@ -216,6 +216,13 @@ export async function registerRoutes(
     });
   });
 
+  // ─── Config (public env vars, read at runtime by frontend) ───
+  app.get("/api/config", (_req, res) => {
+    res.json({
+      googleClientId: (process.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
+    });
+  });
+
   // ─── Emergency Admin Promote (one-time, secured by SESSION_SECRET) ──
   // Usage: POST /api/promote-admin { email, secret }
   app.post("/api/promote-admin", async (req: any, res: any) => {
@@ -270,11 +277,14 @@ export async function registerRoutes(
         if (!isApiRoute && (req.path === "/" || req.path === "/wiki")) {
           const serversRaw = await storage.getSetting("servers");
           const servers: { id: string; name: string; url: string }[] = serversRaw ? JSON.parse(serversRaw) : [];
-          // Sanitize server URLs to prevent XSS
+          // Premium Maintenance Page
           const serverRows = servers.map(s => {
             const safeName = sanitizeString(s.name, 100);
             const safeUrl = sanitizeString(s.url, 500);
-            return `<li><a href="${safeUrl}" target="_blank">${safeName}</a></li>`;
+            return `<a href="${safeUrl}" target="_blank" class="server-link">
+                      <span class="server-name">${safeName}</span>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    </a>`;
           }).join("");
 
           return res.status(503).send(`
@@ -283,33 +293,82 @@ export async function registerRoutes(
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <title>Hệ thống đang bảo trì</title>
+              <title>Hệ thống đang bảo trì - PvZ Fusion Hub</title>
               <style>
-                body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f3f4f6; text-align: center; padding: 20px; }
-                h1 { color: #dc2626; margin-bottom: 10px; }
-                p { color: #4b5563; max-width: 600px; line-height: 1.5; }
-                .servers { margin-top: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); width: 100%; max-width: 400px; text-align: left; }
-                .servers h2 { margin-top: 0; font-size: 1.25rem; color: #111827; margin-bottom: 15px; }
-                .servers ul { list-style-type: none; padding: 0; margin: 0; }
-                .servers li { margin-bottom: 10px; }
-                .servers a { display: block; padding: 10px 15px; background-color: #eff6ff; color: #2563eb; text-decoration: none; border-radius: 6px; font-weight: 500; transition: background-color 0.2s; }
-                .servers a:hover { background-color: #dbeafe; }
-                .login-btn { margin-top: 30px; display: inline-block; padding: 10px 20px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 6px; font-weight: 500; transition: background-color 0.2s; }
-                .login-btn:hover { background-color: #4338ca; }
+                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+                * { box-sizing: border-box; }
+                body { 
+                  font-family: 'Inter', sans-serif; 
+                  display: flex; flex-direction: column; align-items: center; justify-content: center; 
+                  min-height: 100vh; margin: 0; 
+                  background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); 
+                  color: #f8fafc; text-align: center; padding: 20px; 
+                  position: relative; overflow: hidden;
+                }
+                /* Animated background effects */
+                body::before {
+                  content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+                  background: radial-gradient(circle, rgba(34,197,94,0.1) 0%, transparent 60%);
+                  animation: pulse 10s ease-in-out infinite alternate; z-index: 0;
+                }
+                @keyframes pulse { 0% { transform: scale(0.8) translate(0,0); } 100% { transform: scale(1.2) translate(5%, 5%); } }
+                
+                .container { position: relative; z-index: 1; max-width: 500px; width: 100%; }
+                
+                .icon-wrapper {
+                  width: 80px; height: 80px; margin: 0 auto 24px;
+                  background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2);
+                  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                  box-shadow: 0 0 30px rgba(239, 68, 68, 0.2);
+                }
+                .icon-wrapper svg { color: #ef4444; width: 40px; height: 40px; }
+                
+                h1 { margin: 0 0 16px; font-size: 2rem; font-weight: 700; background: linear-gradient(to right, #f8fafc, #cbd5e1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+                p { color: #94a3b8; font-size: 1.1rem; line-height: 1.6; margin: 0 0 32px; }
+                
+                .servers-card {
+                  background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+                  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px;
+                  padding: 24px; text-align: left; box-shadow: 0 10px 40px -10px rgba(0,0,0,0.5);
+                }
+                .servers-card h2 { margin: 0 0 20px; font-size: 1.1rem; color: #cbd5e1; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+                
+                .servers-list { display: flex; flex-direction: column; gap: 12px; }
+                .server-link {
+                  display: flex; align-items: center; justify-content: space-between;
+                  padding: 16px; background: rgba(15, 23, 42, 0.6);
+                  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px;
+                  color: #22c55e; text-decoration: none; font-weight: 500;
+                  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                }
+                .server-link:hover {
+                  background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.2);
+                  transform: translateY(-2px); box-shadow: 0 4px 12px rgba(34, 197, 94, 0.15);
+                  color: #4ade80;
+                }
+                .server-link svg { opacity: 0.5; transition: opacity 0.3s, transform 0.3s; }
+                .server-link:hover svg { opacity: 1; transform: translate(2px, -2px); }
               </style>
             </head>
             <body>
-              <h1>Hệ thống đang bảo trì</h1>
-              <p>Website đang được nâng cấp để mang lại trải nghiệm tốt hơn. Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
-              ${servers.length > 0 ? `
-              <div class="servers">
-                <h2>Máy chủ dự phòng</h2>
-                <ul>
-                  ${serverRows}
-                </ul>
+              <div class="container">
+                <div class="icon-wrapper">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <h1>Hệ Thống Đang Bảo Trì</h1>
+                <p>Website đang được nâng cấp để mang lại trải nghiệm tốt hơn. Bạn có thể tiếp tục chơi game thông qua các máy chủ dự phòng dưới đây.</p>
+                ${servers.length > 0 ? \`
+                <div class="servers-card">
+                  <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    Máy Chủ Dự Phòng
+                  </h2>
+                  <div class="servers-list">
+                    \${serverRows}
+                  </div>
+                </div>
+                \` : ''}
               </div>
-              ` : ''}
-              <a href="/login" class="login-btn">Đăng nhập Admin</a>
             </body>
             </html>
           `);

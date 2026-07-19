@@ -5,8 +5,10 @@ import session from "express-session";
 import { storage } from "./storage";
 import type { User as UserType } from "@shared/schema";
 import bcrypt from "bcryptjs";
-import { bruteForce, authLimiter } from "./rate-limiter";
+import { bruteForce, authLimiter, forgotPasswordLimiter } from "./rate-limiter";
 import { logger } from "./logger";
+import { OAuth2Client } from "google-auth-library";
+import nodemailer from "nodemailer";
 
 declare global {
   namespace Express {
@@ -44,7 +46,7 @@ export function setupAuth(app: Express) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
-      maxAge: 24 * 60 * 60 * 1000,
+      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 year
     },
   };
 
@@ -309,5 +311,125 @@ export function setupAuth(app: Express) {
       return res.json(safeUser);
     }
     res.status(401).json({ message: "Chưa đăng nhập" });
+  });
+
+  // ─── Google Auth ────────────────────────────────────
+  app.post("/api/auth/google", authLimiter, async (req, res, next) => {
+    try {
+      const { credential } = req.body;
+      const clientId = (process.env.VITE_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "").trim();
+      if (!clientId) return res.status(500).json({ message: "Google auth not configured" });
+      const client = new OAuth2Client(clientId);
+      const ticket = await client.verifyIdToken({ idToken: credential, audience: clientId });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) return res.status(400).json({ message: "Google token invalid" });
+
+      const email = payload.email.toLowerCase();
+      let user = await storage.getUserByEmail(email);
+
+      if (!user) {
+        const randomPassword = require("crypto").randomBytes(16).toString("hex");
+        const hashedPassword = await bcrypt.hash(randomPassword, 10);
+        user = await storage.createUser({ email, password: hashedPassword, googleId: payload.sub, role: "USER" });
+        logger.info(`New user registered via Google: ${email}`);
+      } else if (!user.googleId) {
+        user = await storage.updateUser(user.id, { googleId: payload.sub });
+      }
+
+      req.login(user, (err) => {
+        if (err) return next(err);
+        const { password: _, ...safeUser } = user!;
+        res.json(safeUser);
+      });
+    } catch (error) {
+      logger.error(`Google auth error: ${error}`);
+      res.status(500).json({ message: "Google Auth Failed" });
+    }
+  });
+
+  // ─── Forgot Password ─────────────────────────────
+  app.post("/api/auth/forgot-password", forgotPasswordLimiter, async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Vui lòng nhập email." });
+      const user = await storage.getUserByEmail(email.toLowerCase());
+      // Always return 200 to prevent email enumeration
+      if (!user) return res.json({ message: "Nếu email tồn tại, một mã OTP sẽ được gửi." });
+
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const hashedOtp = await bcrypt.hash(otp, 10);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+      await storage.updateUser(user.id, { resetCode: hashedOtp, resetExpires: expiresAt, resetAttempts: 0 });
+
+      if (!process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
+        logger.warn("SMTP not configured");
+        logger.info(`[DEV] OTP for ${email}: ${otp}`);
+      } else {
+        const transporter = nodemailer.createTransport({
+          service: "gmail",
+          auth: { user: process.env.SMTP_EMAIL, pass: process.env.SMTP_PASSWORD },
+        });
+        try {
+          await transporter.sendMail({
+            from: `"Plants Defense" <${process.env.SMTP_EMAIL}>`,
+            to: email,
+            subject: "Mã xác nhận khôi phục mật khẩu - PvZ Fusion Hub",
+            html: `
+              <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px;background:#0f172a;color:#e2e8f0;border-radius:12px">
+                <h2 style="color:#4ade80;margin:0 0 16px">PvZ Fusion Hub</h2>
+                <p>Xin chào,</p>
+                <p>Mã OTP khôi phục mật khẩu của bạn là:</p>
+                <div style="font-size:36px;font-weight:bold;letter-spacing:8px;color:#4ade80;padding:16px;background:#1e293b;border-radius:8px;text-align:center;margin:16px 0">${otp}</div>
+                <p style="color:#94a3b8;font-size:13px">Mã hết hạn sau <strong>15 phút</strong>. Không chia sẻ mã này cho bất kỳ ai.</p>
+              </div>
+            `,
+          });
+        } catch (mailError) {
+          logger.error(`SMTP send failed: ${mailError}`);
+          return res.status(500).json({ message: "Không gửi được email. Hãy kiểm tra cấu hình SMTP (App Password Gmail)." });
+        }
+      }
+
+      res.json({ message: "Nếu email tồn tại, một mã OTP sẽ được gửi." });
+    } catch (error) {
+      logger.error(`Forgot password error: ${error}`);
+      res.status(500).json({ message: "Đã có lỗi xảy ra." });
+    }
+  });
+
+  // ─── Reset Password ───────────────────────────
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { email, otp, newPassword } = req.body;
+      if (!email || !otp || !newPassword) return res.status(400).json({ message: "Thiếu thông tin." });
+      const user = await storage.getUserByEmail(email.toLowerCase());
+
+      if (!user || !user.resetCode || !user.resetExpires)
+        return res.status(400).json({ message: "Yêu cầu khôi phục không hợp lệ." });
+
+      if ((user.resetAttempts ?? 0) >= 5) {
+        await storage.updateUser(user.id, { resetCode: null, resetExpires: null, resetAttempts: 0 });
+        return res.status(429).json({ message: "Nhập sai quá 5 lần. Vui lòng gửi lại." });
+      }
+      if (new Date() > new Date(user.resetExpires)) {
+        await storage.updateUser(user.id, { resetCode: null, resetExpires: null, resetAttempts: 0 });
+        return res.status(400).json({ message: "Mã OTP đã hết hạn." });
+      }
+
+      const isValid = await bcrypt.compare(otp, user.resetCode);
+      if (!isValid) {
+        const attempts = (user.resetAttempts ?? 0) + 1;
+        await storage.updateUser(user.id, { resetAttempts: attempts });
+        return res.status(400).json({ message: `OTP không đúng. Còn ${5 - attempts} lần thử.` });
+      }
+
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await storage.updateUser(user.id, { password: hashedPassword, resetCode: null, resetExpires: null, resetAttempts: 0 });
+      res.json({ message: "Đổi mật khẩu thành công! Bạn có thể đăng nhập ngay." });
+    } catch (error) {
+      logger.error(`Reset password error: ${error}`);
+      res.status(500).json({ message: "Đã có lỗi xảy ra." });
+    }
   });
 }
