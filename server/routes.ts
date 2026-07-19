@@ -262,12 +262,11 @@ export async function registerRoutes(
         || req.path.startsWith("/api/csrf");
 
       if (isMaintenance && !isAdmin) {
-        // Block protected API calls
         if (isApiRoute && !isExemptApi) {
           return res.status(503).json({ message: "Đang bảo trì" });
         }
-        // Show maintenance HTML only for root / (SPA handles /login via index.html)
-        if (!isApiRoute && (req.path === "/" || req.path === "/wiki")) {
+        // Show maintenance HTML for all frontend routes except /login
+        if (!isApiRoute && req.path.indexOf(".") === -1 && req.path !== "/login") {
           const serversRaw = await storage.getSetting("servers");
           const servers: { id: string; name: string; url: string }[] = serversRaw ? JSON.parse(serversRaw) : [];
           // Premium Maintenance Page

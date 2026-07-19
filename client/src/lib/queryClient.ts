@@ -35,6 +35,11 @@ async function throwIfResNotOk(res: Response) {
     (err as any).lockMinutes = lockMinutes;
     (err as any).requireCaptcha = requireCaptcha;
 
+    if (res.status === 503) {
+      window.location.reload();
+      return;
+    }
+
     // Default global handling for locked IP
     if (locked) {
       window.dispatchEvent(new CustomEvent("bruteforce_locked", { detail: { message } }));

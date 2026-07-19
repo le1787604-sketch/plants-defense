@@ -7,6 +7,7 @@ import type { User as UserType } from "@shared/schema";
 import bcrypt from "bcryptjs";
 import { bruteForce, authLimiter } from "./rate-limiter";
 import { logger } from "./logger";
+import crypto from "crypto";
 
 declare global {
   namespace Express {
@@ -31,7 +32,7 @@ export function setupAuth(app: Express) {
   let sessionSecret = process.env.SESSION_SECRET;
   if (!sessionSecret || sessionSecret.includes("change_me")) {
     logger.error("CRITICAL: SESSION_SECRET is not set! Generating a random temporary secret. Users will be logged out on server restart.");
-    sessionSecret = require("crypto").randomBytes(32).toString("hex");
+    sessionSecret = crypto.randomBytes(32).toString("hex");
   }
 
   const sessionSettings: session.SessionOptions = {
