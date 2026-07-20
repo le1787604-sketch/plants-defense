@@ -259,6 +259,66 @@ export async function registerRoutes(
     }
   });
 
+  // ─── SEO: robots.txt & sitemap.xml ───
+  app.get("/robots.txt", (req, res) => {
+    res.type("text/plain");
+    res.send(`User-agent: *
+Allow: /
+Sitemap: https://${req.get("host")}/sitemap.xml`);
+  });
+
+  app.get("/sitemap.xml", async (req, res) => {
+    try {
+      const baseUrl = \`https://\${req.get("host")}\`;
+      let xml = \`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>\${baseUrl}/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>\`;
+
+      const [modsRes, fusionsRes, videosRes] = await Promise.all([
+        storage.getMods(),
+        storage.getFusions(),
+        storage.getVideos()
+      ]);
+
+      modsRes.data.forEach(mod => {
+        xml += \`
+  <url>
+    <loc>\${baseUrl}/mods/\${mod.id}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>\`;
+      });
+
+      fusionsRes.data.forEach(fusion => {
+        xml += \`
+  <url>
+    <loc>\${baseUrl}/dex/\${fusion.id}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>\`;
+      });
+
+      videosRes.data.forEach(video => {
+        xml += \`
+  <url>
+    <loc>\${baseUrl}/videos/\${video.id}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>\`;
+      });
+
+      xml += \`\n</urlset>\`;
+      res.header('Content-Type', 'application/xml');
+      res.send(xml);
+    } catch (e) {
+      res.status(500).end();
+    }
+  });
+
   // Maintenance Middleware
   app.use(async (req, res, next) => {
     try {
