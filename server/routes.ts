@@ -302,7 +302,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
   </url>`;
       });
 
-      videosRes.data.forEach(video => {
+      videosRes.forEach(video => {
         xml += `
   <url>
     <loc>${baseUrl}/videos/${video.id}</loc>
@@ -315,7 +315,8 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
       res.header('Content-Type', 'application/xml');
       res.send(xml);
     } catch (e) {
-      res.status(500).end();
+      console.error("Sitemap error:", e);
+      res.status(500).send("Error generating sitemap");
     }
   });
 

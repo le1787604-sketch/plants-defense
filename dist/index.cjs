@@ -226,13 +226,13 @@ Sitemap: https://${f.get("host")}/sitemap.xml`)}),e.get("/sitemap.xml",async(f,d
     <loc>${h}/dex/${_.id}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-  </url>`}),b.data.forEach(_=>{m+=`
+  </url>`}),b.forEach(_=>{m+=`
   <url>
     <loc>${h}/videos/${_.id}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>`}),m+=`
-</urlset>`,d.header("Content-Type","application/xml"),d.send(m)}catch{d.status(500).end()}}),e.use(async(f,d,h)=>{try{let m=J.get("maintenance:status");m===null&&(m=await E.getSetting("maintenance")==="true",J.set("maintenance:status",m,$r.SETTINGS));let g=f.isAuthenticated()&&f.user?.role==="ADMIN"&&(!f.user?.adminSecret||f.session.is2FAVerified),y=f.path.startsWith("/api/"),b=f.path.startsWith("/api/login")||f.path.startsWith("/api/user")||f.path.startsWith("/api/settings/servers")||f.path.startsWith("/api/health")||f.path.startsWith("/api/csrf");if(m&&!g){if(y&&!b)return d.status(503).json({message:"\u0110ang b\u1EA3o tr\xEC"});if(!y&&f.path.indexOf(".")===-1&&f.path!=="/login"){let _=await E.getSetting("servers"),x=_?JSON.parse(_):[],R=x.map(I=>{let A=Vn(I.name,100);return`<a href="${Vn(I.url,500)}" target="_blank" class="server-link">${A}</a>`}).join("");return d.status(503).send(`
+</urlset>`,d.header("Content-Type","application/xml"),d.send(m)}catch(h){console.error("Sitemap error:",h),d.status(500).send("Error generating sitemap")}}),e.use(async(f,d,h)=>{try{let m=J.get("maintenance:status");m===null&&(m=await E.getSetting("maintenance")==="true",J.set("maintenance:status",m,$r.SETTINGS));let g=f.isAuthenticated()&&f.user?.role==="ADMIN"&&(!f.user?.adminSecret||f.session.is2FAVerified),y=f.path.startsWith("/api/"),b=f.path.startsWith("/api/login")||f.path.startsWith("/api/user")||f.path.startsWith("/api/settings/servers")||f.path.startsWith("/api/health")||f.path.startsWith("/api/csrf");if(m&&!g){if(y&&!b)return d.status(503).json({message:"\u0110ang b\u1EA3o tr\xEC"});if(!y&&f.path.indexOf(".")===-1&&f.path!=="/login"){let _=await E.getSetting("servers"),x=_?JSON.parse(_):[],R=x.map(I=>{let A=Vn(I.name,100);return`<a href="${Vn(I.url,500)}" target="_blank" class="server-link">${A}</a>`}).join("");return d.status(503).send(`
             <!DOCTYPE html>
             <html lang="vi">
             <head>
