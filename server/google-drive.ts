@@ -88,7 +88,7 @@ export async function exchangeAuthCode(
 /**
  * Get or create a folder by name under a parent folder
  */
-async function getOrCreateFolder(name: string, parentId: string): Promise<string> {
+async function getOrCreateFolder(name: string, parentId: string, makePublic: boolean = true): Promise<string> {
   const drive = driveClient!;
   const q = `name='${name}' and mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`;
 
@@ -108,11 +108,13 @@ async function getOrCreateFolder(name: string, parentId: string): Promise<string
 
   const folderId = folder.data.id!;
 
-  // Make folder publicly accessible for download links
-  await drive.permissions.create({
-    fileId: folderId,
-    requestBody: { role: "reader", type: "anyone" },
-  });
+  // Make folder publicly accessible for download links ONLY if requested
+  if (makePublic) {
+    await drive.permissions.create({
+      fileId: folderId,
+      requestBody: { role: "reader", type: "anyone" },
+    });
+  }
 
   return folderId;
 }
@@ -182,8 +184,10 @@ export async function uploadImageToDrive(
   if (!drive) throw new Error("Google Drive not configured or not authorized");
   if (!rootFolderId) throw new Error("Google Drive root folder not set");
 
-  // Create a dedicated "Website_Images" folder to keep things organized
-  const folderId = await getOrCreateFolder("Website_Images", rootFolderId);
+  // Create a dedicated "Website_Images" folder to keep things organized.
+  // Passed 'false' to keep the folder itself PRIVATE, so users cannot view the full image gallery.
+  // The individual images will still be public.
+  const folderId = await getOrCreateFolder("Website_Images", rootFolderId, false);
 
   const stream = data instanceof Buffer ? Readable.from(data) : data;
 
