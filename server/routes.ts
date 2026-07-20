@@ -1341,22 +1341,33 @@ export async function registerRoutes(
     requireAdmin,
     uploadLimiter,
     upload.single("file"),
-    (req, res) => {
+    async (req, res) => {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      // Return a serving URL instead of base64 to avoid memory issues
-      const url = `/api/uploads/${req.file.filename}`;
+      try {
+        const filePath = req.file.path;
+        // Upload to Drive
+        const stream = fs.createReadStream(filePath);
+        const url = await uploadImageToDrive(stream, req.file.filename, req.file.mimetype);
+        
+        // Delete temp file from server
+        try { fs.unlinkSync(filePath); } catch (e) {}
 
-      logger.info("File uploaded", {
-        userId: (req.user as any)?.id,
-        mimeType: req.file.mimetype,
-        size: req.file.size,
-        filename: req.file.filename,
-      });
+        logger.info("File uploaded to Drive", {
+          userId: (req.user as any)?.id,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          filename: req.file.filename,
+          url,
+        });
 
-      res.status(201).json({ url });
+        res.status(201).json({ url });
+      } catch (err: any) {
+        logger.error("Upload to Drive failed", { error: err.message });
+        res.status(500).json({ message: "Lỗi tải ảnh lên Google Drive: " + err.message });
+      }
     },
   );
 
@@ -1366,22 +1377,35 @@ export async function registerRoutes(
     requireAdmin,
     uploadLimiter,
     upload.array("files", 10),
-    (req, res) => {
+    async (req, res) => {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
         return res.status(400).json({ message: "Không có file nào được upload" });
       }
 
-      // Return serving URLs instead of base64
-      const urls: string[] = files.map(file => `/api/uploads/${file.filename}`);
+      try {
+        const urls: string[] = [];
+        
+        for (const file of files) {
+          const filePath = file.path;
+          const stream = fs.createReadStream(filePath);
+          const url = await uploadImageToDrive(stream, file.filename, file.mimetype);
+          urls.push(url);
+          
+          try { fs.unlinkSync(filePath); } catch (e) {}
+        }
 
-      logger.info(`${files.length} files uploaded`, {
-        userId: (req.user as any)?.id,
-        count: files.length,
-        filenames: files.map(f => f.filename),
-      });
+        logger.info(`${files.length} files uploaded to Drive`, {
+          userId: (req.user as any)?.id,
+          count: files.length,
+          filenames: files.map(f => f.filename),
+        });
 
-      res.status(201).json({ urls });
+        res.status(201).json({ urls });
+      } catch (err: any) {
+        logger.error("Multiple upload to Drive failed", { error: err.message });
+        res.status(500).json({ message: "Lỗi tải ảnh lên Google Drive: " + err.message });
+      }
     },
   );
 

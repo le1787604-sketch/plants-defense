@@ -170,6 +170,50 @@ export async function uploadToDrive(
 }
 
 /**
+ * Upload an image to Google Drive and return a direct view link
+ * Direct link is used in <img> tags
+ */
+export async function uploadImageToDrive(
+  data: Buffer | Readable,
+  fileName: string,
+  mimeType: string = "image/jpeg"
+): Promise<string> {
+  const drive = await initDriveClient();
+  if (!drive) throw new Error("Google Drive not configured or not authorized");
+  if (!rootFolderId) throw new Error("Google Drive root folder not set");
+
+  // Create a dedicated "Website_Images" folder to keep things organized
+  const folderId = await getOrCreateFolder("Website_Images", rootFolderId);
+
+  const stream = data instanceof Buffer ? Readable.from(data) : data;
+
+  const res = await drive.files.create({
+    requestBody: {
+      name: fileName,
+      parents: [folderId],
+      mimeType,
+    },
+    media: {
+      body: stream,
+    },
+    fields: "id",
+  });
+
+  const fileId = res.data.id!;
+
+  // Make file publicly accessible for view
+  await drive.permissions.create({
+    fileId,
+    requestBody: { role: "reader", type: "anyone" },
+  });
+
+  logger.info("Image uploaded to Google Drive", { fileId, fileName });
+
+  // Direct link for <img> tags
+  return `https://drive.google.com/uc?id=${fileId}`;
+}
+
+/**
  * Delete a file from Google Drive
  */
 export async function deleteDriveFile(fileId: string): Promise<boolean> {

@@ -17,6 +17,7 @@ import https from "https";
 import http from "http";
 import path from "path";
 import fs from "fs";
+import { uploadImageToDrive } from "./google-drive";
 
 export interface ChannelMonitorConfig {
   enabled: boolean;
@@ -57,7 +58,7 @@ async function getAIConfig(): Promise<AIConfig> {
 }
 
 /**
- * Download thumbnail image from URL and save it locally
+ * Download thumbnail image from URL and upload to Google Drive
  */
 async function downloadThumbnail(url: string): Promise<string | null> {
   return new Promise((resolve) => {
@@ -70,6 +71,22 @@ async function downloadThumbnail(url: string): Promise<string | null> {
       const file = fs.createWriteStream(filePath);
 
       const protocol = url.startsWith("https") ? https : http;
+      
+      const processDownload = () => {
+        file.close();
+        // Upload to Google Drive
+        const stream = fs.createReadStream(filePath);
+        uploadImageToDrive(stream, fileName, "image/jpeg")
+          .then((driveUrl) => {
+            try { fs.unlinkSync(filePath); } catch (e) {} // cleanup
+            resolve(driveUrl);
+          })
+          .catch((err) => {
+            logger.error("Failed to upload thumbnail to Drive", { error: err.message });
+            resolve(null);
+          });
+      };
+
       protocol.get(url, (response) => {
         if (response.statusCode === 301 || response.statusCode === 302) {
           // Follow redirect
@@ -77,17 +94,11 @@ async function downloadThumbnail(url: string): Promise<string | null> {
           const rp = redirectUrl.startsWith("https") ? https : http;
           rp.get(redirectUrl, (r2) => {
             r2.pipe(file);
-            file.on("finish", () => {
-              file.close();
-              resolve(`/api/uploads/${fileName}`);
-            });
+            file.on("finish", processDownload);
           }).on("error", () => resolve(null));
         } else {
           response.pipe(file);
-          file.on("finish", () => {
-            file.close();
-            resolve(`/api/uploads/${fileName}`);
-          });
+          file.on("finish", processDownload);
         }
       }).on("error", () => resolve(null));
     } catch {

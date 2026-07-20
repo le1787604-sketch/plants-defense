@@ -10,7 +10,7 @@ import { cache } from "./cache";
 import { broadcastNewContent } from "./broadcast";
 import { addBotLog } from "./bot-logger";
 import { enqueueDriveUpload } from "./drive-queue";
-import { isDriveReady } from "./google-drive";
+import { isDriveReady, uploadImageToDrive } from "./google-drive";
 import { Readable } from "stream";
 import path from "path";
 import fs from "fs";
@@ -472,14 +472,15 @@ async function handleNewMessage(
 
         addBotLog("Đang lưu nội dung vào cơ sở dữ liệu...", "info", undefined, task.id);
 
-        // Save image locally (small, only thumbnails)
+        // Upload image to Drive (small thumbnails)
         let imageUrl = "";
         if (imageBuffer) {
-          const uploadDir = path.join(process.cwd(), "client/public/uploads");
-          if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
           const imgName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
-          fs.writeFileSync(path.join(uploadDir, imgName), imageBuffer);
-          imageUrl = `/api/uploads/${imgName}`;
+          try {
+            imageUrl = await uploadImageToDrive(imageBuffer, imgName, "image/jpeg");
+          } catch (e: any) {
+            logger.error("Failed to upload image to Drive", { error: e.message });
+          }
         } else if (videoMetadata?.thumbnail) {
           imageUrl = videoMetadata.thumbnail;
         }
@@ -625,11 +626,12 @@ async function processPhotoOnly(
 
     let imageUrl = "";
     if (media.imageBuffer) {
-      const uploadDir = path.join(process.cwd(), "client/public/uploads");
-      if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
       const imgName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.jpg`;
-      fs.writeFileSync(path.join(uploadDir, imgName), media.imageBuffer);
-      imageUrl = `/api/uploads/${imgName}`;
+      try {
+        imageUrl = await uploadImageToDrive(media.imageBuffer, imgName, "image/jpeg");
+      } catch (e: any) {
+        logger.error("Failed to upload image to Drive", { error: e.message });
+      }
     } else if (videoMetadata?.thumbnail) {
       imageUrl = videoMetadata.thumbnail;
     }
