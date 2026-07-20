@@ -49,14 +49,15 @@ export async function setupVite(server: Server, app: Express) {
       let template = await fs.promises.readFile(clientTemplate, "utf-8");
       
       // Inject SEO based on route
-      if (req.path.startsWith("/mods/")) {
-        const id = parseInt(req.path.split("/")[2]);
+      const requestPath = req.originalUrl.split('?')[0];
+      if (requestPath.startsWith("/mods/")) {
+        const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const mod = await storage.getMod(id);
           if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl);
         }
-      } else if (req.path.startsWith("/dex/")) {
-        const id = parseInt(req.path.split("/")[2]);
+      } else if (requestPath.startsWith("/dex/")) {
+        const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
           if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl);
