@@ -50,17 +50,20 @@ export async function setupVite(server: Server, app: Express) {
       
       // Inject SEO based on route
       const requestPath = req.originalUrl.split('?')[0];
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+      const baseUrl = `${protocol}://${req.get("host")}`;
+
       if (requestPath.startsWith("/mods/")) {
         const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const mod = await storage.getMod(id);
-          if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl);
+          if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl, baseUrl);
         }
       } else if (requestPath.startsWith("/dex/")) {
         const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
-          if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl);
+          if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl, baseUrl);
         }
       }
 

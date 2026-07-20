@@ -23,12 +23,15 @@ export function serveStatic(app: Express) {
       let html = fs.readFileSync(path.resolve(distPath, "index.html"), "utf-8");
       
       const requestPath = req.originalUrl.split('?')[0];
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+      const baseUrl = `${protocol}://${req.get("host")}`;
+
       if (requestPath.startsWith("/mods/")) {
         const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const mod = await storage.getMod(id);
           if (mod) {
-            html = injectSEO(html, mod.title, mod.description, mod.imageUrl);
+            html = injectSEO(html, mod.title, mod.description, mod.imageUrl, baseUrl);
           }
         }
       } else if (requestPath.startsWith("/dex/")) {
@@ -36,7 +39,7 @@ export function serveStatic(app: Express) {
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
           if (fusion) {
-            html = injectSEO(html, fusion.name, fusion.ability, fusion.imageUrl);
+            html = injectSEO(html, fusion.name, fusion.ability, fusion.imageUrl, baseUrl);
           }
         }
       }

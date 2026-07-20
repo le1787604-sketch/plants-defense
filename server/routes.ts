@@ -241,6 +241,24 @@ export async function registerRoutes(
     return res.json({ message: "Đã xóa toàn bộ user trong database! Đăng ký tiếp theo sẽ là ADMIN." });
   });
 
+  // ─── OG Image Proxy for Social Media Scrapers ───
+  // Zalo/Facebook often reject direct Google Drive URLs for og:image.
+  app.get("/api/og-image", async (req, res) => {
+    const url = req.query.url as string;
+    if (!url) return res.status(400).send("Missing url parameter");
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return res.status(response.status).send("Failed to fetch image");
+      const buffer = await response.arrayBuffer();
+      const contentType = response.headers.get("content-type") || "image/jpeg";
+      res.set("Content-Type", contentType);
+      res.set("Cache-Control", "public, max-age=31536000"); // Cache 1 year
+      res.send(Buffer.from(buffer));
+    } catch (e) {
+      res.status(500).send("Error fetching image");
+    }
+  });
+
   // Maintenance Middleware
   app.use(async (req, res, next) => {
     try {

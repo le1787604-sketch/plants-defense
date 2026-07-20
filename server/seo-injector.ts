@@ -1,9 +1,14 @@
-export function injectSEO(html: string, title: string, description: string, imageUrl: string): string {
+export function injectSEO(html: string, title: string, description: string, imageUrl: string, baseUrl?: string): string {
   // Decode HTML entities before injecting to prevent double encoding or weird characters
   const safeTitle = title.replace(/"/g, "&quot;");
   // Clean description of HTML tags and truncate
   const cleanDesc = description.replace(/<[^>]*>?/gm, '').replace(/"/g, "&quot;").substring(0, 160);
-  const safeImageUrl = imageUrl.replace(/"/g, "&quot;");
+  
+  let proxyUrl = imageUrl;
+  if (baseUrl && imageUrl.includes("drive.google.com")) {
+    proxyUrl = `${baseUrl}/api/og-image?url=${encodeURIComponent(imageUrl)}`;
+  }
+  const safeImageUrl = proxyUrl.replace(/"/g, "&quot;");
 
   let modifiedHtml = html;
 
