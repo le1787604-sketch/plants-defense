@@ -55,7 +55,7 @@ export async function setupVite(server: Server, app: Express) {
           const mod = await storage.getMod(id);
           if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl);
         }
-      } else if (req.path.startsWith("/fusions/")) {
+      } else if (req.path.startsWith("/dex/")) {
         const id = parseInt(req.path.split("/")[2]);
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);

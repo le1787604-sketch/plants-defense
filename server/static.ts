@@ -30,7 +30,7 @@ export function serveStatic(app: Express) {
             html = injectSEO(html, mod.title, mod.description, mod.imageUrl);
           }
         }
-      } else if (req.path.startsWith("/fusions/")) {
+      } else if (req.path.startsWith("/dex/")) {
         const id = parseInt(req.path.split("/")[2]);
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
