@@ -26,6 +26,14 @@ export function injectSEO(html: string, title: string, description: string, imag
     );
   }
 
+  // Replace name="description"
+  if (modifiedHtml.includes('name="description"')) {
+    modifiedHtml = modifiedHtml.replace(
+      /<meta[^>]*name="description"[^>]*>/i,
+      `<meta name="description" content="${cleanDesc}..." />`
+    );
+  }
+
   // Replace og:description or inject if not exists
   if (modifiedHtml.includes('property="og:description"')) {
     modifiedHtml = modifiedHtml.replace(
