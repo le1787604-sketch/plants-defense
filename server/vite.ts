@@ -6,6 +6,9 @@ import fs from "fs";
 import path from "path";
 import { nanoid } from "nanoid";
 
+import { storage } from "./storage";
+import { injectSEO } from "./seo-injector";
+
 const viteLogger = createLogger();
 
 export async function setupVite(server: Server, app: Express) {
@@ -44,6 +47,22 @@ export async function setupVite(server: Server, app: Express) {
 
       // always reload the index.html file from disk incase it changes
       let template = await fs.promises.readFile(clientTemplate, "utf-8");
+      
+      // Inject SEO based on route
+      if (req.path.startsWith("/mods/")) {
+        const id = parseInt(req.path.split("/")[2]);
+        if (!isNaN(id)) {
+          const mod = await storage.getMod(id);
+          if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl);
+        }
+      } else if (req.path.startsWith("/fusions/")) {
+        const id = parseInt(req.path.split("/")[2]);
+        if (!isNaN(id)) {
+          const fusion = await storage.getFusion(id);
+          if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl);
+        }
+      }
+
       template = template.replace(
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`,

@@ -34,13 +34,16 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom', 'wouter'],
-          ui: ['@radix-ui/react-dialog', '@radix-ui/react-slot', 'lucide-react', 'framer-motion'],
+          ui: ['@radix-ui/react-dialog', '@radix-ui/react-slot', '@radix-ui/react-toast', 'framer-motion'],
+          icons: ['lucide-react'],
+          form: ['react-hook-form', 'zod', '@hookform/resolvers'],
           query: ['@tanstack/react-query'],
         }
       }
     },
     // Bật nén code (esbuild) để tối ưu bundle, nhưng thêm memory limit trong script build
-    minify: "esbuild"
+    minify: "esbuild",
+    chunkSizeWarningLimit: 1000 // Tăng giới hạn cảnh báo chunk size lên 1000kb để đỡ rối log
   },
   server: {
     fs: {
