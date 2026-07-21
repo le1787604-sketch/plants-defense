@@ -31,7 +31,7 @@ export function serveStatic(app: Express) {
         if (!isNaN(id)) {
           const mod = await storage.getMod(id);
           if (mod) {
-            html = injectSEO(html, mod.title, mod.description, mod.imageUrl, baseUrl);
+            html = injectSEO(html, mod.title, mod.description, mod.imageUrl, baseUrl, requestPath, 'mod');
           }
         }
       } else if (requestPath.startsWith("/dex/")) {
@@ -39,7 +39,7 @@ export function serveStatic(app: Express) {
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
           if (fusion) {
-            html = injectSEO(html, fusion.name, fusion.ability, fusion.imageUrl, baseUrl);
+            html = injectSEO(html, fusion.name, fusion.ability, fusion.imageUrl, baseUrl, requestPath, 'fusion');
           }
         }
       }

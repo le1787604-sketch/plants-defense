@@ -57,13 +57,13 @@ export async function setupVite(server: Server, app: Express) {
         const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const mod = await storage.getMod(id);
-          if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl, baseUrl);
+          if (mod) template = injectSEO(template, mod.title, mod.description, mod.imageUrl, baseUrl, requestPath, 'mod');
         }
       } else if (requestPath.startsWith("/dex/")) {
         const id = parseInt(requestPath.split("/")[2]);
         if (!isNaN(id)) {
           const fusion = await storage.getFusion(id);
-          if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl, baseUrl);
+          if (fusion) template = injectSEO(template, fusion.name, fusion.ability, fusion.imageUrl, baseUrl, requestPath, 'fusion');
         }
       }
 
