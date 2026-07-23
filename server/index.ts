@@ -424,6 +424,15 @@ app.use((req, res, next) => {
   httpServer.listen(port, "0.0.0.0", () => {
     log(`serving on port ${port}`);
     logger.info(`Server started on port ${port}`, { nodeEnv: process.env.NODE_ENV });
+
+    // Render Keep-Alive Ping (every 10 minutes)
+    if (process.env.NODE_ENV === "production") {
+      setInterval(() => {
+        fetch('https://plants-defense.onrender.com/sitemap.xml')
+          .then(res => logger.info(`Keep-alive ping (Sitemap): ${res.status}`))
+          .catch(err => logger.error(`Keep-alive ping failed: ${err.message}`));
+      }, 10 * 60 * 1000); // 10 minutes
+    }
   });
 
   // ─── Graceful shutdown ────────────────────────────────────
