@@ -156,7 +156,7 @@ export default function FusionDetail() {
       </div>
 
       <div className="animate-enter bg-card/40 rounded-3xl border border-white/10 p-6 sm:p-8 backdrop-blur-xl">
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-br from-white via-white/90 to-white/50 bg-clip-text text-transparent mb-8 drop-shadow-sm">{selected.name}</h1>
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 via-green-300 to-teal-400 bg-clip-text text-transparent mb-8 leading-tight" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{selected.name}</h1>
 
         <div className="grid gap-8 md:grid-cols-[1fr_0.8fr] lg:grid-cols-[1fr_0.9fr]">
           <div className="space-y-6">
