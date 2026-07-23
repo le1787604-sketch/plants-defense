@@ -94,7 +94,7 @@ export async function scrapeVideoInfo(query: string, sourceUrls?: string[]): Pro
     }
 
     // Fallback to global search if channel scraping didn't find it or no sourceUrl
-    let targetUrl = `${searchQuery} PvZ Fusion`;
+    let targetUrl = `${searchQuery}`;
 
     logger.info(`Scraping video for query: "${searchQuery}"`, { targetUrl });
 

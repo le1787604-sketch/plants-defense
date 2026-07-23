@@ -481,7 +481,18 @@ async function handleNewMessage(
           } catch (e: any) {
             logger.error("Failed to upload image to Drive", { error: e.message });
           }
-        } else if (videoMetadata?.thumbnail) {
+          
+          if (!imageUrl) {
+            try {
+              const dir = path.join(process.cwd(), "dist", "public", "uploads");
+              if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+              fs.writeFileSync(path.join(dir, imgName), imageBuffer);
+              imageUrl = `/uploads/${imgName}`;
+            } catch(e) {}
+          }
+        }
+        
+        if (!imageUrl && videoMetadata?.thumbnail) {
           imageUrl = videoMetadata.thumbnail;
         }
 
@@ -632,7 +643,18 @@ async function processPhotoOnly(
       } catch (e: any) {
         logger.error("Failed to upload image to Drive", { error: e.message });
       }
-    } else if (videoMetadata?.thumbnail) {
+      
+      if (!imageUrl) {
+        try {
+          const dir = path.join(process.cwd(), "dist", "public", "uploads");
+          if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, imgName), media.imageBuffer);
+          imageUrl = `/uploads/${imgName}`;
+        } catch(e) {}
+      }
+    }
+    
+    if (!imageUrl && videoMetadata?.thumbnail) {
       imageUrl = videoMetadata.thumbnail;
     }
 
