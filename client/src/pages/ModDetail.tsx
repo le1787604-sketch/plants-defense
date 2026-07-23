@@ -152,7 +152,7 @@ export default function ModDetail() {
       </div>
 
       <div className="animate-enter bg-card/40 rounded-3xl border border-white/10 p-6 sm:p-8 backdrop-blur-xl">
-        <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-green-400 via-lime-300 to-green-500 bg-clip-text text-transparent mb-8 leading-tight" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{selected.title}</h1>
+        <h1 className="text-3xl font-bold text-shadow mb-8">{selected.title}</h1>
 
         <div className="grid gap-8 md:grid-cols-[1fr_0.8fr] lg:grid-cols-[1fr_0.9fr]">
           <div className="space-y-6">
