@@ -37,6 +37,7 @@ function buildImageList(thumbnailUrl: string, galleryImages?: string | null): st
     }
   }
   return images;
+}
 
 
 export default function ModDetail() {
