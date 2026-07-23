@@ -39,7 +39,8 @@ function buildImageList(thumbnailUrl: string, galleryImages?: string | null): st
 
 function resolveImgSrc(url: string): string {
   if (!url) return "https://placehold.co/800x500/1a1a1a/ffffff?text=No+Image";
-  if (url.startsWith("http") || url.startsWith("data:") || url.startsWith("/api/")) return url;
+  if (url.startsWith("http://")) url = url.replace("http://", "https://");
+  if (url.startsWith("https://") || url.startsWith("data:") || url.startsWith("/api/")) return url;
   return getImageUrl(url);
 }
 
@@ -174,7 +175,7 @@ export default function FusionDetail() {
                     key={images[safeIdx]}
                     src={resolveImgSrc(images[safeIdx])}
                     alt={`${selected.name} - ${safeIdx === 0 ? 'Thumbnail' : `Ảnh ${safeIdx}`}`}
-                    className="max-h-full max-w-full object-contain transition-opacity duration-300"
+                    className="w-full h-full object-contain transition-opacity duration-300"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
                       if (!target.src.includes("placehold.co")) {
