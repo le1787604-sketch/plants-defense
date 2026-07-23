@@ -4,6 +4,7 @@ import { logger } from "./logger";
 import { VideoMetadata } from "./scraper";
 import { addBotLog } from "./bot-logger";
 
+const waitForRetry = (attempt: number) => new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
 export interface ParsedContent {
   title: string;
   version: string;
