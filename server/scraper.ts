@@ -52,6 +52,10 @@ export async function scrapeVideoInfo(query: string, sourceUrls?: string[]): Pro
 
         logger.info(`Fetching recent videos from channel to find query "${searchQuery}"`, { sourceUrl: normalizedUrl });
         const playlistOutput = await youtubedl(normalizedUrl, {
+          addHeader: [
+            "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Referer: https://www.bilibili.com/"
+          ],
           dumpSingleJson: true,
           noWarnings: true,
           flatPlaylist: true,
@@ -90,13 +94,18 @@ export async function scrapeVideoInfo(query: string, sourceUrls?: string[]): Pro
     }
 
     // Fallback to global search if channel scraping didn't find it or no sourceUrl
-    let targetUrl = `ytsearch1:${searchQuery} PvZ Fusion`;
+    let targetUrl = `${searchQuery} PvZ Fusion`;
 
     logger.info(`Scraping video for query: "${searchQuery}"`, { targetUrl });
 
     // Ensure we only get 1 item and no playlist metadata
     const output = await youtubedl(targetUrl, {
-      dumpJson: true,
+      addHeader: [
+        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Referer: https://www.bilibili.com/"
+      ],
+      dumpSingleJson: true,
+      defaultSearch: "ytsearch",
       noWarnings: true,
       playlistItems: "1",
       maxDownloads: 1,
@@ -146,6 +155,10 @@ export async function verifyVideoSource(url: string): Promise<{ success: boolean
 
     // Fetch only the latest 3 videos
     const output = await youtubedl(normalizedUrl, {
+      addHeader: [
+        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Referer: https://www.bilibili.com/"
+      ],
       dumpSingleJson: true,
       noWarnings: true,
       flatPlaylist: true,
