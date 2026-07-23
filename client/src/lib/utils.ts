@@ -7,7 +7,30 @@ export function cn(...inputs: ClassValue[]) {
 
 export const getImageUrl = (url?: string | null) => {
   if (!url) return "https://placehold.co/600x400/1a1a1a/ffffff?text=No+Image";
-  const firstUrl = url.split("|")[0].trim();
+  let firstUrl = url.split("|")[0].trim();
+
+  // Upgrade HTTP to HTTPS for Bilibili or others to prevent mixed content blocks
+  if (firstUrl.startsWith("http://")) {
+    firstUrl = firstUrl.replace("http://", "https://");
+  }
+
+  // Optimize YouTube thumbnails: Strip 'sqp' which serves blurry micro-thumbnails
+  // Upgrade to sddefault.jpg (640x480) for a good balance of sharpness and low size
+  if (firstUrl.includes("i.ytimg.com") || firstUrl.includes("img.youtube.com")) {
+    try {
+      const urlObj = new URL(firstUrl);
+      urlObj.search = ""; // Strip query params like sqp
+      firstUrl = urlObj.toString().replace("hqdefault.jpg", "sddefault.jpg");
+    } catch (e) {
+      // Ignore invalid URL
+    }
+  }
+
+  // Optimize Bilibili thumbnails: Strip @ suffixes that might crop/shrink the image
+  if (firstUrl.includes("hdslb.com") && firstUrl.includes("@")) {
+    firstUrl = firstUrl.split("@")[0];
+  }
+
   if (firstUrl.startsWith("http")) return firstUrl;
   if (firstUrl.startsWith("data:")) return firstUrl;
   if (firstUrl.startsWith("/api/")) return firstUrl;

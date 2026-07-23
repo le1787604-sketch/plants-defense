@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn, getImageUrl } from "@/lib/utils";
 
 export function MediaCard({
   title,
@@ -35,22 +35,7 @@ export function MediaCard({
     accent: "before:bg-accent",
   }[tone];
 
-  const getImageUrl = (url: string) => {
-    if (!url) return "https://placehold.co/600x400/1a1a1a/ffffff?text=No+Image";
-    const firstUrl = url.split("|")[0].trim();
-    if (firstUrl.startsWith("http")) return firstUrl;
-    if (firstUrl.startsWith("data:")) return firstUrl;
-    if (firstUrl.startsWith("/api/")) return firstUrl;
-    if (firstUrl.startsWith("/objects/")) {
-      const entityId = firstUrl.split("/").pop();
-      return `/api/objects/${entityId}`;
-    }
-    if (firstUrl.startsWith("/uploads/")) {
-      const filename = firstUrl.split("/").pop();
-      return `/api/uploads/${filename}`;
-    }
-    return firstUrl;
-  };
+
 
   return (
     <div

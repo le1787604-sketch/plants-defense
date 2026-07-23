@@ -37,14 +37,7 @@ function buildImageList(thumbnailUrl: string, galleryImages?: string | null): st
     }
   }
   return images;
-}
 
-function resolveImgSrc(url: string): string {
-  if (!url) return "https://placehold.co/800x500/1a1a1a/ffffff?text=No+Image";
-  if (url.startsWith("http://")) url = url.replace("http://", "https://");
-  if (url.startsWith("https://") || url.startsWith("data:") || url.startsWith("/api/")) return url;
-  return getImageUrl(url);
-}
 
 export default function ModDetail() {
   const { id } = useParams<{ id: string }>();
@@ -168,7 +161,7 @@ export default function ModDetail() {
                 <>
                   <img
                     key={images[safeIdx]}
-                    src={resolveImgSrc(images[safeIdx])}
+                    src={getImageUrl(images[safeIdx])}
                     alt={`${selected.title} - ${safeIdx === 0 ? 'Thumbnail' : `Ảnh ${safeIdx}`}`}
                     className="w-full h-full object-contain transition-opacity duration-300"
                     onError={(e) => {
