@@ -57,7 +57,7 @@ export default function Register() {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Đăng ký thành công!",
-        description: `Chào mừng ${user.email} đến với PvZ Fusion Hub!`,
+        description: `Chào mừng ${user.email} đến với PvZ Fusion Dex!`,
       });
       setLocation("/");
     } catch (error: any) {
@@ -82,7 +82,7 @@ export default function Register() {
             Đăng Ký
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            Tạo tài khoản mới để tham gia cộng đồng PvZ Fusion Hub
+            Tạo tài khoản mới để tham gia cộng đồng PvZ Fusion Dex
           </CardDescription>
         </CardHeader>
         <CardContent>

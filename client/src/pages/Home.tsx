@@ -87,7 +87,7 @@ export default function Home() {
             <span className="text-xs font-gaming text-primary tracking-widest">WIKI</span>
           </div>
           <h1 className="text-4xl md:text-5xl font-display font-bold leading-tight animate-enter" style={{ animationDelay: "100ms" }}>
-            <span className="gradient-text-rgb">PvZ Fusion Hub</span>
+            <span className="gradient-text-rgb">PvZ Fusion Dex</span>
           </h1>
           <p className="mt-2 text-sm md:text-base text-muted-foreground max-w-xl leading-relaxed animate-enter" style={{ animationDelay: "150ms" }}>
             {t("hero.subtitle")}

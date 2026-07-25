@@ -16,7 +16,7 @@ export function Footer() {
                 <Gamepad2 className="h-4 w-4 text-primary" />
               </div>
               <div>
-                <div className="font-display font-bold text-sm">PvZ Fusion Hub</div>
+                <div className="font-display font-bold text-sm">PvZ Fusion Dex</div>
                 <div className="text-[10px] font-gaming text-muted-foreground/60 mt-0.5 tracking-wider">WIKI HUB</div>
               </div>
             </div>
@@ -63,7 +63,7 @@ export function Footer() {
         </div>
 
         <div className="border-t border-white/5 py-4 flex items-center justify-between">
-          <div className="text-[11px] text-muted-foreground/50">© 2026 PvZ Fusion Hub</div>
+          <div className="text-[11px] text-muted-foreground/50">© 2026 PvZ Fusion Dex</div>
           <div className="text-[10px] font-gaming text-muted-foreground/30 tracking-widest">WIKI HUB v2</div>
         </div>
       </div>
