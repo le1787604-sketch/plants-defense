@@ -17,7 +17,7 @@ export function Footer() {
               </div>
               <div>
                 <div className="font-display font-bold text-sm">PvZ Fusion Dex</div>
-                <div className="text-[10px] font-gaming text-muted-foreground/60 mt-0.5 tracking-wider">WIKI HUB</div>
+                <div className="text-[10px] font-gaming text-muted-foreground/60 mt-0.5 tracking-wider">WIKI DEX</div>
               </div>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -64,7 +64,7 @@ export function Footer() {
 
         <div className="border-t border-white/5 py-4 flex items-center justify-between">
           <div className="text-[11px] text-muted-foreground/50">© 2026 PvZ Fusion Dex</div>
-          <div className="text-[10px] font-gaming text-muted-foreground/30 tracking-widest">WIKI HUB v2</div>
+          <div className="text-[10px] font-gaming text-muted-foreground/30 tracking-widest">WIKI DEX v2</div>
         </div>
       </div>
     </footer>

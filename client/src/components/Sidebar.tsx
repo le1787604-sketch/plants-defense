@@ -245,7 +245,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <div className="font-display font-bold text-base leading-none">
               PvZ <span className="text-primary transition-all duration-300 group-hover:drop-shadow-[0_0_8px_hsl(var(--primary)/0.8)]">Fusion</span>
             </div>
-            <div className="text-[9px] font-gaming text-secondary/60 mt-1 tracking-widest">WIKI HUB</div>
+            <div className="text-[9px] font-gaming text-secondary/60 mt-1 tracking-widest">WIKI DEX</div>
           </div>
         </div>
       </Link>

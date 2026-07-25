@@ -274,7 +274,7 @@ export default function Home() {
             <div className="wiki-panel card-glow-hover animate-enter" style={{ animationDelay: "100ms" }}>
               <WikiSectionHeader title={t("home.section.about")} />
               <div className="wiki-section-body text-sm text-muted-foreground space-y-2 leading-relaxed">
-                <p>{t("home.about.intro")} <b className="text-foreground">PvZ Fusion Wiki Hub</b> {t("home.about.desc")}</p>
+                <p>{t("home.about.intro")} <b className="text-foreground">PvZ Fusion Dex</b> {t("home.about.desc")}</p>
                 <div className="grid grid-cols-2 gap-1.5 pt-1 animate-enter-stagger">
                   {[
                     { label: t("home.stat.mods"), val: mods.data?.length, color: "text-primary", shadow: "shadow-[0_0_8px_-2px_hsl(var(--primary)/0.4)]" },
