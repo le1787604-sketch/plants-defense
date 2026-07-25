@@ -2,8 +2,10 @@ name: Keep Render Alive
 
 on:
   schedule:
-    # Runs every 5 minutes (GitHub Actions minimum interval)
-    - cron: '*/5 * * * *'
+    # Chạy mỗi 5 phút từ 5h sáng đến 12h đêm (Giờ Việt Nam - UTC+7)
+    # 5h sáng ICT = 22h UTC. 12h đêm ICT = 17h UTC.
+    # Nên lịch chạy sẽ là từ 22h đến 16h UTC.
+    - cron: '*/5 22-23,0-16 * * *'
   workflow_dispatch: # Allow manual trigger
 
 jobs:
