@@ -131,7 +131,7 @@ app.use(async (req, res, next) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Access Denied – PvZ Fusion Hub</title>
+  <title>Access Denied – PvZ Fusion Dex</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet" />
   <style>

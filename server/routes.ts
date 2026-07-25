@@ -361,7 +361,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <title>Hệ thống đang bảo trì - PvZ Fusion Hub</title>
+              <title>Hệ thống đang bảo trì - PvZ Fusion Dex</title>
               <style>
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
                 * { box-sizing: border-box; }
@@ -1169,7 +1169,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="refresh" content="5">
-  <title>Khôi phục file từ Telegram | PvZ Fusion Hub</title>
+  <title>Khôi phục file từ Telegram | PvZ Fusion Dex</title>
   <style>
     body {
       background: #090d16;

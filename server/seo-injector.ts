@@ -15,19 +15,19 @@ export function injectSEO(html: string, title: string, description: string, imag
   // Replace <title>
   modifiedHtml = modifiedHtml.replace(
     /<title>(.*?)<\/title>/i,
-    `<title>${safeTitle} - PvZ Fusion Hub</title>`
+    `<title>${safeTitle} - PvZ Fusion Dex</title>`
   );
 
   // Replace og:title or inject if not exists
   if (modifiedHtml.includes('property="og:title"')) {
     modifiedHtml = modifiedHtml.replace(
       /<meta[^>]*property="og:title"[^>]*>/i,
-      `<meta property="og:title" content="${safeTitle} - PvZ Fusion Hub" />`
+      `<meta property="og:title" content="${safeTitle} - PvZ Fusion Dex" />`
     );
   } else {
     modifiedHtml = modifiedHtml.replace(
       '</head>',
-      `  <meta property="og:title" content="${safeTitle} - PvZ Fusion Hub" />\n  </head>`
+      `  <meta property="og:title" content="${safeTitle} - PvZ Fusion Dex" />\n  </head>`
     );
   }
 
