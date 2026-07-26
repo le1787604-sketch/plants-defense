@@ -342,4 +342,19 @@
   .img-zoom-hover:hover img {
     transform: scale(1.08);
   }
+
+  /* ─── LOW-END DEVICE MODE ─── */
+  .low-end-mode * {
+    animation: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    transition: none !important;
+  }
+  
+  .low-end-mode .glass-card {
+    background: hsl(var(--card)) !important;
+    border: 1px solid hsl(var(--border)) !important;
+  }
 }

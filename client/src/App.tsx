@@ -79,10 +79,18 @@ function GlobalPrefetch() {
 }
 
 function Router() {
-  const { sidebarCollapsed } = useSettings();
+  const { sidebarCollapsed, lowEndMode } = useSettings();
   const [lockedOut, setLockedOut] = useState<{ message: string } | null>(null);
 
   useRealtime();
+
+  useEffect(() => {
+    if (lowEndMode) {
+      document.body.classList.add("low-end-mode");
+    } else {
+      document.body.classList.remove("low-end-mode");
+    }
+  }, [lowEndMode]);
 
   useEffect(() => {
     const onLocked = ((e: CustomEvent) => {

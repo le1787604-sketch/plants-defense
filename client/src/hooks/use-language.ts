@@ -148,6 +148,8 @@ const translations = {
     "settings.mouse_glow.color": "Chọn màu LED",
     "settings.mouse_glow.brightness": "Độ sáng LED",
     "settings.mouse_glow.size": "Kích thước tỏa sáng",
+    "settings.low_end_mode.title": "Chế độ máy yếu",
+    "settings.low_end_mode.desc": "Tắt toàn bộ hiệu ứng hình ảnh (Glow, Blur, 3D, Particles) để web chạy mượt hơn trên máy yếu. Rất tiết kiệm pin.",
   },
   en: {
     "nav.home": "Home",
@@ -287,6 +289,8 @@ const translations = {
     "settings.mouse_glow.color": "Select LED Color",
     "settings.mouse_glow.brightness": "LED Brightness",
     "settings.mouse_glow.size": "Glow Size / Radius",
+    "settings.low_end_mode.title": "Low-End Device Mode",
+    "settings.low_end_mode.desc": "Disables all visual effects (Glow, Blur, 3D, Particles) for smoother performance on weaker devices. Saves battery.",
   },
 };
 
