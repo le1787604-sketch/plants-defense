@@ -311,10 +311,10 @@ export default function FusionDetail() {
             <div className="flex flex-wrap items-center gap-3">
               <Badge
                 className={cn(
-                  "px-3 py-1.5 text-base border-transparent shadow-lg",
+                  "px-3 py-1.5 text-base border font-bold shadow-md backdrop-blur-md",
                   selected.type === "Plant"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-accent text-accent-foreground",
+                    ? "bg-emerald-600/90 text-white border-emerald-400/40"
+                    : "bg-purple-900/90 text-purple-100 border-purple-400/50",
                 )}
               >
                 {selected.type === "Plant" ? <Leaf className="mr-2 h-4 w-4" /> : <Skull className="mr-2 h-4 w-4" />}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Search, Sparkles, Leaf, Skull } from "lucide-react";
+import { Search, Sparkles, Leaf, Skull, PlayCircle } from "lucide-react";
 import { SectionHeader } from "@/components/SectionHeader";
 import { MediaCard } from "@/components/MediaCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -132,18 +132,26 @@ export default function FusionDex() {
                     <>
                       <Badge
                         className={cn(
-                          "border",
+                          "border font-bold px-2.5 py-1 text-xs backdrop-blur-md shadow-md",
                           f.type === "Plant"
-                            ? "bg-primary text-primary-foreground border-transparent shadow-lg"
-                            : "bg-accent text-accent-foreground border-transparent shadow-lg",
+                            ? "bg-emerald-600/90 text-white border-emerald-400/40"
+                            : "bg-purple-900/90 text-purple-100 border-purple-400/50",
                         )}
                         data-testid={`fusion-${f.id}-badge-type`}
                       >
-                        {f.type === "Plant" ? <Leaf className="mr-1 h-3.5 w-3.5" /> : <Skull className="mr-1 h-3.5 w-3.5" />}
+                        {f.type === "Plant" ? <Leaf className="mr-1 h-3.5 w-3.5 text-emerald-300" /> : <Skull className="mr-1 h-3.5 w-3.5 text-purple-300" />}
                         {f.type === "Plant" ? t("dex.type.plant") : t("dex.type.zombie")}
                       </Badge>
                       {f.fileUrl ? <Badge className="bg-black/80 text-emerald-400 font-semibold border border-emerald-500/40 backdrop-blur-md px-2 py-0.5 text-xs">{t("common.download")}</Badge> : null}
-                      {f.videoUrl ? <Badge className="bg-black/80 text-purple-400 font-semibold border border-purple-500/40 backdrop-blur-md px-2 py-0.5 text-xs">Video</Badge> : null}
+                      {f.videoUrl ? (
+                        <Badge className="bg-emerald-500/90 text-slate-950 font-bold border border-emerald-300 shadow-md backdrop-blur-md px-2.5 py-1 text-xs">
+                          <PlayCircle className="mr-1 h-3.5 w-3.5 fill-slate-950" /> Video
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-slate-900/60 text-slate-500 border border-slate-800/80 opacity-50 px-2 py-0.5 text-xs">
+                          Video
+                        </Badge>
+                      )}
                     </>
                   }
                   onClick={() => setLocation(`/dex/${f.id}`)}
