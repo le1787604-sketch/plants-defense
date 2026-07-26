@@ -104,11 +104,11 @@ export default function Mods() {
                   tone="primary"
                   badges={
                     <>
-                      <Badge className="bg-primary/15 text-primary border border-primary/25" data-testid={`mod-${m.id}-badge-version`}>
+                      <Badge className="bg-black/80 text-emerald-400 font-bold border border-emerald-500/50 shadow-md backdrop-blur-md px-2.5 py-1 text-xs" data-testid={`mod-${m.id}-badge-version`}>
                         v{m.version}
                       </Badge>
                       {m.changelog ? (
-                        <Badge className="bg-secondary/10 text-secondary border border-secondary/20">
+                        <Badge className="bg-amber-500/90 text-slate-950 font-bold border border-amber-300/60 shadow-md backdrop-blur-md px-2.5 py-1 text-xs">
                           {t("common.changelog")}
                         </Badge>
                       ) : null}

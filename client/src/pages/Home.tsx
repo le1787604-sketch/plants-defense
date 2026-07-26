@@ -145,7 +145,7 @@ export default function Home() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="font-display font-bold text-lg leading-tight">{latestMod.title}</h2>
-                        <Badge className="bg-primary/15 text-primary border border-primary/25 text-xs">v{latestMod.version}</Badge>
+                        <Badge className="bg-black/80 text-emerald-400 font-bold border border-emerald-500/50 shadow-md backdrop-blur-md px-2.5 py-1 text-xs">v{latestMod.version}</Badge>
                       </div>
                       <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed line-clamp-3">{latestMod.description}</p>
                       <div className="mt-2 flex flex-wrap gap-2">

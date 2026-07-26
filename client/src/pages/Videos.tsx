@@ -100,8 +100,8 @@ export default function Videos() {
                 tone="accent"
                 badges={
                   <>
-                    <Badge className="bg-accent/15 text-accent border border-accent/25" data-testid={`video-${v.id}-badge`}>
-                      <Play className="mr-1 h-3.5 w-3.5" />
+                    <Badge className="bg-red-600/90 text-white font-bold border border-red-400/40 shadow-md backdrop-blur-md px-2.5 py-1 text-xs" data-testid={`video-${v.id}-badge`}>
+                      <Play className="mr-1.5 h-3.5 w-3.5 fill-white" />
                       YouTube
                     </Badge>
                   </>

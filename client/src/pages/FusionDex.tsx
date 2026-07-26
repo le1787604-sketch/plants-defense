@@ -142,8 +142,8 @@ export default function FusionDex() {
                         {f.type === "Plant" ? <Leaf className="mr-1 h-3.5 w-3.5" /> : <Skull className="mr-1 h-3.5 w-3.5" />}
                         {f.type === "Plant" ? t("dex.type.plant") : t("dex.type.zombie")}
                       </Badge>
-                      {f.fileUrl ? <Badge className="bg-card/40 text-muted-foreground border border-white/10">{t("common.download")}</Badge> : null}
-                      {f.videoUrl ? <Badge className="bg-card/40 text-muted-foreground border border-white/10">Video</Badge> : null}
+                      {f.fileUrl ? <Badge className="bg-black/80 text-emerald-400 font-semibold border border-emerald-500/40 backdrop-blur-md px-2 py-0.5 text-xs">{t("common.download")}</Badge> : null}
+                      {f.videoUrl ? <Badge className="bg-black/80 text-purple-400 font-semibold border border-purple-500/40 backdrop-blur-md px-2 py-0.5 text-xs">Video</Badge> : null}
                     </>
                   }
                   onClick={() => setLocation(`/dex/${f.id}`)}
