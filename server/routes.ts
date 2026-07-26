@@ -1450,6 +1450,44 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     },
   );
 
+  // ─── Proxy external images (Bilibili) ─────────────────────
+  app.get("/api/proxy-image", async (req, res) => {
+    const targetUrl = req.query.url as string;
+    if (!targetUrl) return res.status(400).send("Missing url parameter");
+    
+    try {
+      const response = await fetch(targetUrl, {
+        headers: {
+          "Referer": "https://www.bilibili.com/",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+      });
+      
+      if (!response.ok) {
+        return res.status(response.status).send(`Failed to fetch image: ${response.statusText}`);
+      }
+      
+      const contentType = response.headers.get("content-type") || "image/jpeg";
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000"); // Cache for 1 year
+      
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+        res.end();
+      } else {
+        res.end();
+      }
+    } catch (err: any) {
+      logger.error("Image proxy failed", { error: err.message, url: targetUrl });
+      res.status(500).send("Failed to proxy image");
+    }
+  });
+
   // ─── Upload multiple (up to 10 images) ────────────────────
   app.post(
     "/api/upload-multiple",

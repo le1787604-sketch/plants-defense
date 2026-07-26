@@ -27,8 +27,12 @@ export const getImageUrl = (url?: string | null) => {
   }
 
   // Optimize Bilibili thumbnails: Strip @ suffixes that might crop/shrink the image
-  if (firstUrl.includes("hdslb.com") && firstUrl.includes("@")) {
-    firstUrl = firstUrl.split("@")[0];
+  // And route them through our proxy to avoid 403 Forbidden hotlink blocks
+  if (firstUrl.includes("hdslb.com")) {
+    if (firstUrl.includes("@")) {
+      firstUrl = firstUrl.split("@")[0];
+    }
+    return `/api/proxy-image?url=${encodeURIComponent(firstUrl)}`;
   }
 
   if (firstUrl.startsWith("http")) return firstUrl;

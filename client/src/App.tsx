@@ -19,11 +19,11 @@ import { ContributionWidget } from "@/components/ContributionWidget";
 
 // ─── Eager-load frequently visited pages (keeps animations smooth) ──
 import Home from "@/pages/Home";
-import Mods from "@/pages/Mods";
-import FusionDex from "@/pages/FusionDex";
-import NotFound from "@/pages/not-found";
 
 // ─── Lazy-load less-visited pages (reduces initial bundle) ──────────
+const Mods = React.lazy(() => import("@/pages/Mods"));
+const FusionDex = React.lazy(() => import("@/pages/FusionDex"));
+const NotFound = React.lazy(() => import("@/pages/not-found"));
 const ModDetail = React.lazy(() => import("@/pages/ModDetail"));
 const FusionDetail = React.lazy(() => import("@/pages/FusionDetail"));
 const Videos = React.lazy(() => import("@/pages/Videos"));

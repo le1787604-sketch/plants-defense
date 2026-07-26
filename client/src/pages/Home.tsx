@@ -3,7 +3,7 @@ import { Gamepad2, Sparkles, Video, ArrowRight, ChevronRight, Calendar, Leaf, Sk
 const heroImg = "/images/hero-banner.webp";
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
-import { cn } from "@/lib/utils";
+import { cn, getImageUrl } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import * as React from "react";
@@ -15,17 +15,6 @@ function WikiSectionHeader({ title, tone = "primary", icon: Icon }: { title: str
       <span>{title}</span>
     </div>
   );
-}
-
-function getImageUrl(url: string) {
-  if (!url) return "https://placehold.co/600x400/1a1a1a/ffffff?text=No+Image";
-  const firstUrl = url.split("|")[0].trim();
-  if (firstUrl.startsWith("http")) return firstUrl;
-  if (firstUrl.startsWith("data:")) return firstUrl;
-  if (firstUrl.startsWith("/api/")) return firstUrl;
-  if (firstUrl.startsWith("/objects/")) return `/api/objects/${firstUrl.split("/").pop()}`;
-  if (firstUrl.startsWith("/uploads/")) return `/api/uploads/${firstUrl.split("/").pop()}`;
-  return firstUrl;
 }
 
 // Animated counter
