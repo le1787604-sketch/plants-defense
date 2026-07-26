@@ -363,5 +363,5 @@ export function useTranslateText(text: string | null | undefined): string {
 
 export function AutoTranslate({ text }: { text: string | null | undefined }) {
   const translated = useTranslateText(text);
-  return <>{translated}</>;
+  return React.createElement(React.Fragment, null, translated);
 }
