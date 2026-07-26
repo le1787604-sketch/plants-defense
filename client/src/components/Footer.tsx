@@ -1,9 +1,11 @@
 import { Link } from "wouter";
-import { Gamepad2, Sparkles, Video, Shield, ExternalLink } from "lucide-react";
+import { Gamepad2, Sparkles, Video, Shield } from "lucide-react";
 import { useMe } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 
 export function Footer() {
   const me = useMe();
+  const { t } = useLanguage();
   const isAdmin = !!me.data && (me.data as any).role === "ADMIN";
 
   return (
@@ -21,17 +23,17 @@ export function Footer() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Cơ sở dữ liệu về mod, fusion và video PvZ do cộng đồng xây dựng.
+              {t("footer.desc")}
             </p>
           </div>
 
           <div>
-            <h4 className="text-[10px] font-display font-bold text-muted-foreground/60 tracking-widest uppercase mb-3">NỘI DUNG</h4>
+            <h4 className="text-[10px] font-display font-bold text-muted-foreground/60 tracking-widest uppercase mb-3">{t("footer.content")}</h4>
             <div className="space-y-2">
               {[
-                { href: "/mods", label: "Bản Mod", icon: Gamepad2 },
-                { href: "/dex", label: "FusionDex", icon: Sparkles },
-                { href: "/videos", label: "Videos", icon: Video },
+                { href: "/mods", label: t("nav.mods"), icon: Gamepad2 },
+                { href: "/dex", label: t("nav.dex"), icon: Sparkles },
+                { href: "/videos", label: t("nav.videos"), icon: Video },
               ].map((item) => (
                 <Link
                   key={item.href}
@@ -47,7 +49,7 @@ export function Footer() {
 
           {isAdmin && (
             <div>
-              <h4 className="text-[10px] font-display font-bold text-muted-foreground/60 tracking-widest uppercase mb-3">QUẢN TRỊ</h4>
+              <h4 className="text-[10px] font-display font-bold text-muted-foreground/60 tracking-widest uppercase mb-3">{t("footer.admin")}</h4>
               <div className="space-y-2">
                 <Link
                   href="/admin"

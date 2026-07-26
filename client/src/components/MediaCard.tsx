@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ReactNode } from "react";
 import { cn, getImageUrl } from "@/lib/utils";
+import { AutoTranslate } from "@/hooks/use-language";
 
 export function MediaCard({
   title,
@@ -84,11 +85,11 @@ export function MediaCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-base text-foreground leading-snug truncate group-hover:text-white transition-colors">
-              {title}
+              <AutoTranslate text={title} />
             </h3>
             {subtitle ? (
               <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed line-clamp-2">
-                {subtitle}
+                <AutoTranslate text={subtitle} />
               </p>
             ) : null}
           </div>

@@ -150,6 +150,9 @@ const translations = {
     "settings.mouse_glow.size": "Kích thước tỏa sáng",
     "settings.low_end_mode.title": "Chế độ máy yếu",
     "settings.low_end_mode.desc": "Tắt toàn bộ hiệu ứng hình ảnh (Glow, Blur, 3D, Particles) để web chạy mượt hơn trên máy yếu. Rất tiết kiệm pin.",
+    "footer.desc": "Cơ sở dữ liệu về mod, fusion và video PvZ do cộng đồng xây dựng.",
+    "footer.content": "NỘI DUNG",
+    "footer.admin": "QUẢN TRỊ",
   },
   en: {
     "nav.home": "Home",
@@ -291,6 +294,9 @@ const translations = {
     "settings.mouse_glow.size": "Glow Size / Radius",
     "settings.low_end_mode.title": "Low-End Device Mode",
     "settings.low_end_mode.desc": "Disables all visual effects (Glow, Blur, 3D, Particles) for smoother performance on weaker devices. Saves battery.",
+    "footer.desc": "Community-built database for PvZ mods, fusions, and videos.",
+    "footer.content": "CONTENT",
+    "footer.admin": "ADMIN",
   },
 };
 
@@ -307,3 +313,55 @@ export const useLanguage = create<LanguageState>()(
     { name: "pvz-language" },
   ),
 );
+
+// Memory cache for dynamic translations
+import * as React from "react";
+const translationCache = new Map<string, string>();
+
+export function useTranslateText(text: string | null | undefined): string {
+  const { language } = useLanguage();
+  const [translated, setTranslated] = React.useState<string>(text || "");
+
+  React.useEffect(() => {
+    if (!text) {
+      setTranslated("");
+      return;
+    }
+
+    if (language === "vi") {
+      setTranslated(text);
+      return;
+    }
+
+    const cacheKey = `${language}:${text}`;
+    if (translationCache.has(cacheKey)) {
+      setTranslated(translationCache.get(cacheKey)!);
+      return;
+    }
+
+    let isMounted = true;
+    fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=vi&tl=en&dt=t&q=${encodeURIComponent(text)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data[0]) {
+          const result = data[0].map((item: any) => item[0]).join("");
+          translationCache.set(cacheKey, result);
+          if (isMounted) setTranslated(result);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setTranslated(text);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [text, language]);
+
+  return translated;
+}
+
+export function AutoTranslate({ text }: { text: string | null | undefined }) {
+  const translated = useTranslateText(text);
+  return <>{translated}</>;
+}

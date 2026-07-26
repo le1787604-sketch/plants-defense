@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { useMods } from "@/hooks/use-mods";
-import { useLanguage } from "@/hooks/use-language";
+import { useLanguage, AutoTranslate, useTranslateText } from "@/hooks/use-language";
 import { GradientShell } from "@/components/GradientShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -140,6 +140,9 @@ export default function ModDetail() {
   const images = buildImageList(selected.imageUrl, (selected as any).galleryImages);
   const safeIdx = images.length > 0 ? Math.min(Math.max(currentImageIdx, 0), images.length - 1) : 0;
 
+  const translatedDesc = useTranslateText(selected?.description || "");
+  const translatedChangelog = useTranslateText(selected?.changelog || "");
+
   return (
     <GradientShell>
       <div className="mb-6 flex items-center justify-between">
@@ -152,7 +155,7 @@ export default function ModDetail() {
       </div>
 
       <div className="animate-enter bg-card/40 rounded-3xl border border-white/10 p-6 sm:p-8 backdrop-blur-xl">
-        <h1 className="text-3xl font-bold text-shadow mb-8">{selected.title}</h1>
+        <h1 className="text-3xl font-bold text-shadow mb-8"><AutoTranslate text={selected.title} /></h1>
 
         <div className="grid gap-8 md:grid-cols-[1fr_0.8fr] lg:grid-cols-[1fr_0.9fr]">
           <div className="space-y-6">
@@ -308,7 +311,7 @@ export default function ModDetail() {
             <div className="bg-black/20 p-5 rounded-2xl border border-white/5">
               <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t("common.description")}</div>
               <div className="text-base text-foreground/90 leading-relaxed prose prose-invert max-w-none">
-                <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{selected.description || ""}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{translatedDesc}</ReactMarkdown>
               </div>
             </div>
 
@@ -316,7 +319,7 @@ export default function ModDetail() {
               <div className="bg-black/20 p-5 rounded-2xl border border-white/5">
                 <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t("common.changelog")}</div>
                 <div className="text-sm text-foreground/80 leading-relaxed prose prose-invert max-w-none">
-                  <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{selected.changelog}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{translatedChangelog}</ReactMarkdown>
                 </div>
               </div>
             ) : null}
