@@ -347,14 +347,32 @@
   .low-end-mode * {
     animation: none !important;
     backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     filter: none !important;
     text-shadow: none !important;
     box-shadow: none !important;
     transition: none !important;
   }
-  
+
+  /* Dropdowns, popovers, dialogs: solid dark background so page content never bleeds through */
+  .low-end-mode [data-radix-popper-content-wrapper],
+  .low-end-mode [data-radix-popper-content-wrapper] > *,
+  .low-end-mode [role="dialog"],
+  .low-end-mode [role="listbox"] {
+    background-color: hsl(222, 47%, 9%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  /* Notification items & dropdown items keep readable text colors */
+  .low-end-mode [data-radix-popper-content-wrapper] *,
+  .low-end-mode [role="dialog"] * {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
   .low-end-mode .glass-card {
-    background: hsl(var(--card)) !important;
-    border: 1px solid hsl(var(--border)) !important;
+    background-color: hsl(222, 47%, 9%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
   }
 }
