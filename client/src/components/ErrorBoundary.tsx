@@ -29,10 +29,25 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("[ErrorBoundary] Caught:", error, errorInfo);
+    
+    // Auto-reload on chunk load error (stale chunk hash after deployment)
+    const isChunkLoadError = 
+      error.message?.includes("Failed to fetch dynamically imported module") ||
+      error.name === "ChunkLoadError" ||
+      error.message?.includes("Importing a module script failed");
+      
+    if (isChunkLoadError) {
+      const reloaded = sessionStorage.getItem("chunk_reload");
+      if (!reloaded) {
+        sessionStorage.setItem("chunk_reload", "true");
+        window.location.reload();
+      }
+    }
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, error: null });
+    // A hard reload is usually safer for an SPA crash to reset dirty state
+    window.location.reload();
   };
 
   render() {

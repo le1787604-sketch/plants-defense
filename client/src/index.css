@@ -223,7 +223,7 @@
 
   .hero-grid {
     background-image:
-      radial-gradient(circle at 1px 1px, hsl(0 0% 100% / 0.06) 1px, transparent 0);
+      radial-gradient(circle at 1px 1px, hsl(0 0% 100% / 0.03) 1px, transparent 0);
     background-size: 22px 22px;
     mask-image: radial-gradient(circle at 50% 15%, black 30%, transparent 70%);
   }
