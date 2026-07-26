@@ -17,7 +17,7 @@ import {
 } from "@shared/schema";
 import { api } from "@shared/routes";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { sanitizeObject, sanitizeString } from "./sanitize";
+import { sanitizeObject, sanitizeString, forceHttpsUrl } from "./sanitize";
 import { writeLimiter, uploadLimiter, unbanIpFromCache, unbanAllIpsFromCache } from "./rate-limiter";
 import { cache, CacheKeys, CacheTTL } from "./cache";
 import { logger } from "./logger";
@@ -1602,7 +1602,8 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     const cacheKey = CacheKeys.mod(id);
     const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getMod(id));
     if (!row) return res.status(404).json({ message: "Mod not found" });
-    res.json(row);
+    // Force HTTPS on image URLs to prevent mixed content warnings
+    res.json({ ...row, imageUrl: forceHttpsUrl(row.imageUrl) });
   });
 
   app.post(api.mods.create.path, requireAdmin, writeLimiter, async (req, res) => {
@@ -1671,7 +1672,8 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     const cacheKey = CacheKeys.fusion(id);
     const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getFusion(id));
     if (!row) return res.status(404).json({ message: "Fusion not found" });
-    res.json(row);
+    // Force HTTPS on image URLs to prevent mixed content warnings
+    res.json({ ...row, imageUrl: forceHttpsUrl(row.imageUrl) });
   });
 
   app.post(api.fusions.create.path, requireAdmin, writeLimiter, async (req, res) => {

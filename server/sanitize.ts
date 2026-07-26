@@ -50,6 +50,12 @@ export function sanitizeUrl(input: string | null | undefined): string {
   }
 }
 
+/** Force upgrade http:// image URLs to https:// to prevent mixed content warnings */
+export function forceHttpsUrl(input: string | null | undefined): string {
+  if (!input) return "";
+  return input.replace(/^http:\/\//i, "https://");
+}
+
 /** Sanitize for SQL LIKE patterns — escape % and _ */
 export function sanitizeLikePattern(input: string): string {
   return input.replace(/[%_\\]/g, (char) => `\\${char}`);
