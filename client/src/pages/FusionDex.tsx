@@ -144,8 +144,8 @@ export default function FusionDex() {
                       </Badge>
                       {f.fileUrl ? <Badge className="bg-black/80 text-emerald-400 font-semibold border border-emerald-500/40 backdrop-blur-md px-2 py-0.5 text-xs">{t("common.download")}</Badge> : null}
                       {f.videoUrl ? (
-                        <Badge className="bg-black/80 text-white font-bold border border-white/20 shadow-lg backdrop-blur-md px-2.5 py-1 text-xs flex items-center">
-                          <span className="mr-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse shrink-0 inline-block shadow-[0_0_8px_#ef4444]" />
+                        <Badge className="bg-white/95 text-slate-950 font-bold border border-white/80 shadow-md backdrop-blur-md px-2.5 py-1 text-xs flex items-center">
+                          <span className="mr-1.5 h-2.5 w-2.5 rounded-full bg-red-600 animate-pulse shrink-0 inline-block shadow-[0_0_6px_#dc2626]" />
                           Video
                         </Badge>
                       ) : (
