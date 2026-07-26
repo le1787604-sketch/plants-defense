@@ -134,18 +134,19 @@ export default function FusionDex() {
                         className={cn(
                           "border font-bold px-2.5 py-1 text-xs backdrop-blur-md shadow-md",
                           f.type === "Plant"
-                            ? "bg-emerald-600/90 text-white border-emerald-400/40"
+                            ? "bg-primary text-primary-foreground border-transparent shadow-lg"
                             : "bg-purple-900/90 text-purple-100 border-purple-400/50",
                         )}
                         data-testid={`fusion-${f.id}-badge-type`}
                       >
-                        {f.type === "Plant" ? <Leaf className="mr-1 h-3.5 w-3.5 text-emerald-300" /> : <Skull className="mr-1 h-3.5 w-3.5 text-purple-300" />}
+                        {f.type === "Plant" ? <Leaf className="mr-1 h-3.5 w-3.5" /> : <Skull className="mr-1 h-3.5 w-3.5 text-purple-300" />}
                         {f.type === "Plant" ? t("dex.type.plant") : t("dex.type.zombie")}
                       </Badge>
                       {f.fileUrl ? <Badge className="bg-black/80 text-emerald-400 font-semibold border border-emerald-500/40 backdrop-blur-md px-2 py-0.5 text-xs">{t("common.download")}</Badge> : null}
                       {f.videoUrl ? (
-                        <Badge className="bg-emerald-500/90 text-slate-950 font-bold border border-emerald-300 shadow-md backdrop-blur-md px-2.5 py-1 text-xs">
-                          <PlayCircle className="mr-1 h-3.5 w-3.5 fill-slate-950" /> Video
+                        <Badge className="bg-teal-700/90 text-white font-bold border border-teal-400/40 shadow-md backdrop-blur-md px-2.5 py-1 text-xs flex items-center">
+                          <span className="mr-1.5 h-2.5 w-2.5 rounded-full bg-red-500 shrink-0 inline-block shadow-[0_0_6px_#ef4444]" />
+                          Video
                         </Badge>
                       ) : (
                         <Badge className="bg-slate-900/60 text-slate-500 border border-slate-800/80 opacity-50 px-2 py-0.5 text-xs">
