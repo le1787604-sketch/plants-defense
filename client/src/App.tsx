@@ -9,10 +9,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navigation } from "@/components/Navigation";
 import { Sidebar } from "@/components/Sidebar";
 import { Footer } from "@/components/Footer";
-
 import { PageTransition } from "@/components/PageTransition";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/hooks/use-settings";
 import { ContributionWidget } from "@/components/ContributionWidget";
@@ -161,6 +161,7 @@ function Router() {
           </PageTransition>
         </main>
         <Footer />
+        <ScrollTopButton />
       </div>
     </div>
   );

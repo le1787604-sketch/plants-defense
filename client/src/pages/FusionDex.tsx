@@ -4,6 +4,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { MediaCard } from "@/components/MediaCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
+import { CardSkeleton } from "@/components/CardSkeleton";
 import { useFusions } from "@/hooks/use-fusions";
 import { cn, getImageUrl } from "@/lib/utils";
 import { useLocation } from "wouter";
@@ -92,7 +93,7 @@ export default function FusionDex() {
           {fusions.isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="dex-loading">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-[320px] rounded-3xl border border-white/10 bg-card/35 animate-pulse" />
+                <CardSkeleton key={i} />
               ))}
             </div>
           ) : fusions.error ? (

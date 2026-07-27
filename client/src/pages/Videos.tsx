@@ -6,9 +6,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CardSkeleton } from "@/components/CardSkeleton";
 import { useVideos } from "@/hooks/use-videos";
 import { cn } from "@/lib/utils";
-
 import { useLanguage } from "@/hooks/use-language";
 
 export default function Videos() {
@@ -62,7 +62,7 @@ export default function Videos() {
         {videos.isLoading ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="videos-loading">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[320px] rounded-3xl border border-white/10 bg-card/35 animate-pulse" />
+              <CardSkeleton key={i} />
             ))}
           </div>
         ) : videos.error ? (

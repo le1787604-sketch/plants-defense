@@ -271,6 +271,28 @@
     100% { background-position: -200% 0; }
   }
 
+  /* ─── Card Skeleton shimmer ─── */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.07) 50%,
+      transparent 65%
+    );
+    background-size: 300% 100%;
+    animation: shimmer-slide 1.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* Disable shimmer in low-end mode (handled by low-end-mode * { animation: none }) */
+
   /* ─── RGB shift ─── */
   @keyframes rgb-shift {
     0%   { background-position: 0% 50%; }
