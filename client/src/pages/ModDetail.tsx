@@ -48,14 +48,6 @@ export default function ModDetail() {
   const { toast } = useToast();
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
   
-  if (isLoading || !modsList) {
-    return (
-      <GradientShell>
-        <div className="h-[600px] animate-pulse rounded-3xl bg-card/30" />
-      </GradientShell>
-    );
-  }
-
   const selected = modsList.find((m: any) => m.id === parseInt(id));
 
   const driveFileId = (() => {
@@ -115,6 +107,14 @@ export default function ModDetail() {
       });
     },
   });
+
+  if (isLoading || !modsList) {
+    return (
+      <GradientShell>
+        <div className="h-[600px] animate-pulse rounded-3xl bg-card/30" />
+      </GradientShell>
+    );
+  }
 
   if (!selected) {
     return (

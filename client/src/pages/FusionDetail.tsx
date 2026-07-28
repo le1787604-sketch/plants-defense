@@ -5,7 +5,7 @@ import { useLanguage, AutoTranslate, useTranslateText } from "@/hooks/use-langua
 import { GradientShell } from "@/components/GradientShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Search, Leaf, Skull, FileDown, PlayCircle, ArrowLeft, Share2, ChevronLeft, ChevronRight, Images, Loader2, RefreshCw } from "lucide-react";
+import { Search, Leaf, Skull, FileDown, PlayCircle, ArrowLeft, Share2, ChevronLeft, ChevronRight, Images, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import ReactMarkdown from "react-markdown";
