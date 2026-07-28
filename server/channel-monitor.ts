@@ -322,6 +322,9 @@ async function analyzeVideoWithAI(
   description: string,
   thumbnailUrl: string
 ): Promise<any | null> {
+  const { GoogleGenAI } = await import("@google/genai");
+  const OpenAI = (await import("openai")).default;
+
   const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion.
 
 Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili về game PvZ Fusion (thường bằng tiếng Trung):
