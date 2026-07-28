@@ -294,18 +294,25 @@ async function downloadThumbnail(url: string): Promise<string | null> {
           });
       };
 
-      protocol.get(url, (response) => {
+      const options = {
+        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://www.bilibili.com" }
+      };
+
+      protocol.get(url, options, (response) => {
         if (response.statusCode === 301 || response.statusCode === 302) {
           // Follow redirect
           const redirectUrl = response.headers.location!;
           const rp = redirectUrl.startsWith("https") ? https : http;
-          rp.get(redirectUrl, (r2) => {
+          rp.get(redirectUrl, options, (r2) => {
+            if (r2.statusCode !== 200) { resolve(null); return; }
             r2.pipe(file);
             file.on("finish", processDownload);
           }).on("error", () => resolve(null));
-        } else {
+        } else if (response.statusCode === 200) {
           response.pipe(file);
           file.on("finish", processDownload);
+        } else {
+          resolve(null);
         }
       }).on("error", () => resolve(null));
     } catch {
