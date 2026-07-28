@@ -353,6 +353,7 @@ export default function FusionDetail() {
                           src={parsedRecipe.ingredient1.imageUrl}
                           alt={parsedRecipe.ingredient1.name}
                           className="w-full h-full object-contain filter drop-shadow-md"
+                          referrerPolicy="no-referrer"
                           onError={(e) => {
                             (e.target as HTMLImageElement).src = "https://placehold.co/150x150/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient1.name);
                           }}
@@ -375,6 +376,7 @@ export default function FusionDetail() {
                           src={parsedRecipe.ingredient2.imageUrl}
                           alt={parsedRecipe.ingredient2.name}
                           className="w-full h-full object-contain filter drop-shadow-md"
+                          referrerPolicy="no-referrer"
                           onError={(e) => {
                             (e.target as HTMLImageElement).src = "https://placehold.co/150x150/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient2.name);
                           }}
