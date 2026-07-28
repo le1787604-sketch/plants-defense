@@ -45,16 +45,12 @@ export default function FusionDetail() {
   const { data: fusionsList, isLoading } = useFusions();
   const { toast } = useToast();
   const [currentImageIdx, setCurrentImageIdx] = useState(0);
-  
-  if (isLoading || !fusionsList) {
-    return (
-      <GradientShell>
-        <div className="h-[600px] animate-pulse rounded-3xl bg-card/30" />
-      </GradientShell>
-    );
-  }
 
-  const selected = fusionsList.find((f: any) => f.id === parseInt(id));
+  const selected = fusionsList?.find((f: any) => f.id === parseInt(id));
+
+  const translatedRecipe = useTranslateText(selected?.recipe || "");
+  const translatedAbility = useTranslateText(selected?.ability || "");
+  const parsedRecipe = parseRecipe(selected?.recipe || "", fusionsList);
 
   // Extract Drive file ID from fileUrl if using Drive storage
   const driveFileId = (() => {
@@ -121,6 +117,14 @@ export default function FusionDetail() {
     },
   });
 
+  if (isLoading || !fusionsList) {
+    return (
+      <GradientShell>
+        <div className="h-[600px] animate-pulse rounded-3xl bg-card/30" />
+      </GradientShell>
+    );
+  }
+
   if (!selected) {
     return (
       <GradientShell>
@@ -144,10 +148,6 @@ export default function FusionDetail() {
 
   const images = buildImageList(selected.imageUrl, (selected as any).galleryImages);
   const safeIdx = images.length > 0 ? Math.min(Math.max(currentImageIdx, 0), images.length - 1) : 0;
-
-  const translatedRecipe = useTranslateText(selected?.recipe || "");
-  const translatedAbility = useTranslateText(selected?.ability || "");
-  const parsedRecipe = parseRecipe(selected?.recipe || "", fusionsList);
 
   return (
     <GradientShell>
