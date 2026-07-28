@@ -479,13 +479,16 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
 
     // Step 5.5: Search ingredient images (fusion only, free Fandom Wiki API)
     let finalRecipe = analyzed.recipe || "Chưa rõ";
+    let img1Url = "";
+    let img2Url = "";
     if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
       addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
       const [img1, img2] = await Promise.all([
         findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
         findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
       ]);
-      finalRecipe = encodeIngredientsInRecipe(finalRecipe, img1 || "", img2 || "");
+      img1Url = img1 || "";
+      img2Url = img2 || "";
     }
 
     // Step 6: Publish to website
@@ -501,6 +504,8 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
           imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
           fileUrl: null,
           videoUrl: videoUrl || null,
+          ingredient1Image: img1Url || null,
+          ingredient2Image: img2Url || null,
         });
         cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
         broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);
@@ -615,13 +620,16 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
 
     // Search ingredient images (fusion only, free Fandom Wiki API)
     let finalRecipe = analyzed.recipe || "Chưa rõ";
+    let img1Url = "";
+    let img2Url = "";
     if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
       addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
       const [img1, img2] = await Promise.all([
         findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
         findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
       ]);
-      finalRecipe = encodeIngredientsInRecipe(finalRecipe, img1 || "", img2 || "");
+      img1Url = img1 || "";
+      img2Url = img2 || "";
     }
 
     // Publish to website
@@ -636,6 +644,8 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
         imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
         fileUrl: null,
         videoUrl: videoUrl || null,
+        ingredient1Image: img1Url || null,
+        ingredient2Image: img2Url || null,
       });
       cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
       broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);

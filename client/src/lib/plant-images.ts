@@ -185,31 +185,20 @@ export function getPlantIngredientImage(name?: string | null, allFusions?: any[]
   return `https://placehold.co/200x200/1e293b/ffffff?text=${encodeURIComponent(name.trim())}`;
 }
 
+// Removed stripRecipeImages as it's no longer needed
+
 /**
  * Parses a raw recipe string.
  * Supports embedded ingredient images encoded as: "Recipe text\n~~IMG:url1|url2"
- * Priority: embedded DB images > PLANT_IMAGE_MAP > placeholder
+ * Priority: DB images > PLANT_IMAGE_MAP > placeholder
  */
-export function parseRecipe(recipeStr?: string | null, allFusions?: any[]): ParsedRecipe | null {
-  if (!recipeStr || typeof recipeStr !== "string") return null;
+export function parseRecipe(fusion?: any, allFusions?: any[]): ParsedRecipe | null {
+  if (!fusion || !fusion.recipe || typeof fusion.recipe !== "string") return null;
 
   try {
-    // Extract embedded ingredient images if present (encoded by channel-monitor)
-    let cleanRecipe = recipeStr;
-    let embeddedImg1: string | null = null;
-    let embeddedImg2: string | null = null;
-
-    const imgMarkerIdx = recipeStr.indexOf("\n~~IMG:");
-    if (imgMarkerIdx !== -1) {
-      cleanRecipe = recipeStr.slice(0, imgMarkerIdx).trim();
-      const imgPart = recipeStr.slice(imgMarkerIdx + 7); // skip "\n~~IMG:"
-      const [raw1, raw2] = imgPart.split("|");
-      embeddedImg1 = raw1?.trim() || null;
-      embeddedImg2 = raw2?.trim() || null;
-      // Treat empty string as null
-      if (!embeddedImg1) embeddedImg1 = null;
-      if (!embeddedImg2) embeddedImg2 = null;
-    }
+    const cleanRecipe = fusion.recipe.trim();
+    const embeddedImg1 = fusion.ingredient1Image || null;
+    const embeddedImg2 = fusion.ingredient2Image || null;
 
     // Split by +, &, /, 加, 和, cộng, và
     const parts = cleanRecipe.split(/\s*[\+\&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);

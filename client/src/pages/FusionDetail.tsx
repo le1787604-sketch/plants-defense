@@ -15,7 +15,7 @@ import { Comments } from "@/components/Comments";
 import { getImageUrl } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { parseRecipe, stripRecipeImages } from "@/lib/plant-images";
+import { parseRecipe } from "@/lib/plant-images";
 
 /** Build ordered image list: thumbnail first, then gallery images */
 function buildImageList(thumbnailUrl: string, galleryImages?: string | null): string[] {
@@ -48,10 +48,9 @@ export default function FusionDetail() {
 
   const selected = fusionsList?.find((f: any) => f.id === parseInt(id));
 
-  const cleanRecipeStr = stripRecipeImages(selected?.recipe || "");
-  const translatedRecipe = useTranslateText(cleanRecipeStr || "");
+  const translatedRecipe = useTranslateText(selected?.recipe || "");
   const translatedAbility = useTranslateText(selected?.ability || "");
-  const parsedRecipe = parseRecipe(selected?.recipe || "", fusionsList);
+  const parsedRecipe = parseRecipe(selected, fusionsList);
 
   // Extract Drive file ID from fileUrl if using Drive storage
   const driveFileId = (() => {

@@ -40,6 +40,26 @@ pool.query(`
 // NODE_ENV is set by esbuild define at build time (production)
 // or by the shell when running tsx in development
 
+pool.query(`
+  ALTER TABLE fusions
+    ADD COLUMN IF NOT EXISTS ingredient1_image TEXT,
+    ADD COLUMN IF NOT EXISTS ingredient2_image TEXT;
+`).then(() => {
+  logger.info("DB migration: fusions columns ensured.");
+}).catch((err: unknown) => {
+  logger.error(`DB migration failed for fusions: ${err}`);
+});
+
+pool.query(`
+  UPDATE fusions
+  SET recipe = split_part(recipe, '~~IMG:', 1)
+  WHERE recipe LIKE '%~~IMG:%';
+`).then(() => {
+  logger.info("DB migration: Cleaned up old ~~IMG: recipes.");
+}).catch((err) => {
+  logger.error("DB migration failed for cleaning up recipes:", err);
+});
+
 
 
 const app = express();

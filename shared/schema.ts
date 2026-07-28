@@ -46,6 +46,8 @@ export const fusions = pgTable("fusions", {
   galleryImages: text("gallery_images"),
   fileUrl: text("file_url"),
   videoUrl: text("video_url"),
+  ingredient1Image: text("ingredient1_image"),
+  ingredient2Image: text("ingredient2_image"),
   createdAt: text("created_at"),
 });
 
