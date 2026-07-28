@@ -322,9 +322,6 @@ async function analyzeVideoWithAI(
   description: string,
   thumbnailUrl: string
 ): Promise<any | null> {
-  const { GoogleGenAI } = await import("@google/genai");
-  const OpenAI = (await import("openai")).default;
-
   const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion.
 
 Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili về game PvZ Fusion (thường bằng tiếng Trung):
@@ -335,8 +332,9 @@ Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili v�
 Hãy thực hiện các bước sau:
 1. Dịch tiêu đề sang tiếng Việt (tự nhiên, dễ hiểu cho game thủ Việt)
 2. Xác định đây là video giới thiệu NHÂN VẬT FUSION mới hay bản MOD
-3. Trích xuất thông tin và dịch mô tả sang tiếng Việt một cách dễ hiểu, thêm • ở đầu mỗi điểm quan trọng
-4. Nếu là fusion: tìm dòng "融合配方" trong mô tả và trích xuất TÊN GỐC TIẾNG TRUNG của 2 nguyên liệu
+3. Trích xuất thông tin và dịch mô tả sang tiếng Việt một cách dễ hiểu
+4. Nếu là fusion: tìm dòng "融合配方" trong mô tả và trích xuất TÊN GỐC TIẼNG TRUNG của 2 nguyên liệu
+5. Nếu là fusion: cố gắng tìm thống kê cây trong mô tả (máu, sát thương, tầm bắt). Nếu không có thì để "?"
 
 Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
 {
@@ -347,8 +345,11 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
   "recipe": "Công thức lai tạo đã dịch sang tiếng Việt (ví dụ: Hoa Hướng Dương + Cây Đậu)",
   "ingredient1NameCN": "Tên tiếng Trung nguyên liệu 1, lấy từ dòng 融合配方 (ví dụ: 大嘴花)",
   "ingredient2NameCN": "Tên tiếng Trung nguyên liệu 2, lấy từ dòng 融合配方 (ví dụ: 胆小菇)",
-  "ability": "Khả năng đặc biệt đã dịch sang tiếng Việt (chỉ khi type=fusion)",
-  "description": "Mô tả dễ hiểu bằng tiếng Việt với • ở đầu mỗi dòng",
+  "hp": "Máu của cây, ví dụ: 300, hoặc ? nếu không rõ",
+  "damage": "Sát thương, ví dụ: 40, hoặc ? nếu không rõ",
+  "range": "Tầm bắt/phạm vi, ví dụ: 3x3 hoặc ? nếu không rõ",
+  "ability": "Khả năng đặc biệt đã dịch sang tiếng Việt (mô tả kỹ năng, chỉ khi type=fusion)",
+  "description": "Mô tả dễ hiểu bằng tiếng Việt",
   "version": "Phiên bản nếu có, không thì để 1.0.0",
   "changelog": "Thay đổi nếu là mod"
 }`;
@@ -506,6 +507,9 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
           videoUrl: videoUrl || null,
           ingredient1Image: img1Url || null,
           ingredient2Image: img2Url || null,
+          hp: analyzed.hp && analyzed.hp !== "?" ? analyzed.hp : null,
+          damage: analyzed.damage && analyzed.damage !== "?" ? analyzed.damage : null,
+          range: analyzed.range && analyzed.range !== "?" ? analyzed.range : null,
         });
         cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
         broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);
@@ -646,6 +650,9 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
         videoUrl: videoUrl || null,
         ingredient1Image: img1Url || null,
         ingredient2Image: img2Url || null,
+        hp: analyzed.hp && analyzed.hp !== "?" ? analyzed.hp : null,
+        damage: analyzed.damage && analyzed.damage !== "?" ? analyzed.damage : null,
+        range: analyzed.range && analyzed.range !== "?" ? analyzed.range : null,
       });
       cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
       broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);

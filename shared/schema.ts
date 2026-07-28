@@ -48,6 +48,9 @@ export const fusions = pgTable("fusions", {
   videoUrl: text("video_url"),
   ingredient1Image: text("ingredient1_image"),
   ingredient2Image: text("ingredient2_image"),
+  hp: text("hp"),
+  damage: text("damage"),
+  range: text("range"),
   createdAt: text("created_at"),
 });
 

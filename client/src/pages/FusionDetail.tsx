@@ -5,7 +5,7 @@ import { useLanguage, AutoTranslate, useTranslateText } from "@/hooks/use-langua
 import { GradientShell } from "@/components/GradientShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Search, Leaf, Skull, FileDown, PlayCircle, ArrowLeft, Share2, ChevronLeft, ChevronRight, Images, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { Search, Leaf, Skull, FileDown, PlayCircle, ArrowLeft, Share2, ChevronLeft, ChevronRight, Images, Loader2, RefreshCw, Sparkles, Heart, Swords, Target } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import ReactMarkdown from "react-markdown";
@@ -406,6 +406,33 @@ export default function FusionDetail() {
               )}
 
             </div>
+
+            {/* Stats Cards */}
+            {(selected.hp || selected.damage || selected.range) && (
+              <div className="grid grid-cols-3 gap-3 mb-6">
+                {selected.hp && (
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:bg-red-500/20 transition-colors">
+                    <Heart className="h-6 w-6 text-red-500 mb-2 drop-shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
+                    <span className="text-[10px] sm:text-xs text-muted-foreground uppercase font-black tracking-widest mb-1"><AutoTranslate text="Máu" /></span>
+                    <span className="text-base sm:text-lg font-bold text-red-400 leading-tight">{selected.hp}</span>
+                  </div>
+                )}
+                {selected.damage && (
+                  <div className="bg-orange-500/10 border border-orange-500/20 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:bg-orange-500/20 transition-colors">
+                    <Swords className="h-6 w-6 text-orange-500 mb-2 drop-shadow-[0_0_8px_rgba(249,115,22,0.5)]" />
+                    <span className="text-[10px] sm:text-xs text-muted-foreground uppercase font-black tracking-widest mb-1"><AutoTranslate text="Sát thương" /></span>
+                    <span className="text-base sm:text-lg font-bold text-orange-400 leading-tight">{selected.damage}</span>
+                  </div>
+                )}
+                {selected.range && (
+                  <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:bg-blue-500/20 transition-colors">
+                    <Target className="h-6 w-6 text-blue-500 mb-2 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
+                    <span className="text-[10px] sm:text-xs text-muted-foreground uppercase font-black tracking-widest mb-1"><AutoTranslate text="Tầm bắn" /></span>
+                    <span className="text-base sm:text-lg font-bold text-blue-400 leading-tight"><AutoTranslate text={selected.range} /></span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="bg-black/20 p-5 rounded-2xl border border-white/5">
               <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t("common.ability")}</div>

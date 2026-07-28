@@ -43,7 +43,10 @@ pool.query(`
 pool.query(`
   ALTER TABLE fusions
     ADD COLUMN IF NOT EXISTS ingredient1_image TEXT,
-    ADD COLUMN IF NOT EXISTS ingredient2_image TEXT;
+    ADD COLUMN IF NOT EXISTS ingredient2_image TEXT,
+    ADD COLUMN IF NOT EXISTS hp TEXT,
+    ADD COLUMN IF NOT EXISTS damage TEXT,
+    ADD COLUMN IF NOT EXISTS range TEXT;
 `).then(() => {
   logger.info("DB migration: fusions columns ensured.");
 }).catch((err: unknown) => {
