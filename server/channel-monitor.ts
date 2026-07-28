@@ -53,6 +53,82 @@ function cleanupCookieFile(filePath: string | null) {
 }
 
 /**
+ * Download an image URL and return as base64 + mimeType for Gemini Vision
+ */
+async function fetchImageAsBase64(url: string): Promise<{ data: string; mimeType: string } | null> {
+  return new Promise((resolve) => {
+    try {
+      const protocol = url.startsWith("https") ? https : http;
+      const chunks: Buffer[] = [];
+
+      const processResponse = (response: any) => {
+        if (response.statusCode === 301 || response.statusCode === 302) {
+          const redirectUrl = response.headers.location as string;
+          const rp = redirectUrl.startsWith("https") ? https : http;
+          rp.get(redirectUrl, processResponse).on("error", () => resolve(null));
+          return;
+        }
+        if (response.statusCode !== 200) { resolve(null); return; }
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          const buffer = Buffer.concat(chunks);
+          const base64 = buffer.toString("base64");
+          const contentType = (response.headers["content-type"] as string) || "image/jpeg";
+          const mimeType = contentType.split(";")[0].trim();
+          resolve({ data: base64, mimeType });
+        });
+      };
+
+      protocol.get(url, {
+        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://www.bilibili.com" }
+      }, processResponse).on("error", () => resolve(null));
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Use Gemini + Google Search to find the correct image URL for a PvZ ingredient plant.
+ * Returns a direct image URL (.png/.jpg/.webp) or null.
+ */
+async function searchIngredientImageWithAI(
+  aiConfig: AIConfig,
+  nameCN: string,
+  nameVN: string
+): Promise<string | null> {
+  if (!aiConfig.geminiKey || aiConfig.model.startsWith("gpt-")) return null;
+  try {
+    const genAI = new GoogleGenAI({ apiKey: aiConfig.geminiKey });
+    const prompt = `Tìm URL ảnh chính thức của cây/nhân vật trong game PvZ Fusion (Plants vs Zombies Fusion Edition):
+- Tên tiếng Trung: "${nameCN}"
+- Tên tiếng Việt: "${nameVN}"
+
+Yêu cầu:
+1. Tìm ảnh từ: plantsvszombies.fandom.com, pvz.fandom.com, hoặc miraheze wiki
+2. Ảnh phải là file ảnh trực tiếp kết thúc bằng .png, .jpg, hoặc .webp
+3. Ưu tiên ảnh nhân vật đứng riêng lẻ, không có nền phức tạp
+4. Chỉ trả về URL ảnh thuần túy, không có text gì khác
+5. Nếu không tìm được URL ảnh trực tiếp, trả về: null`;
+
+    const response = await genAI.models.generateContent({
+      model: aiConfig.model,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      tools: [{ googleSearch: {} }] as any,
+    });
+
+    const result = response.text?.trim() || "";
+    if (!result || result.toLowerCase() === "null") return null;
+
+    // Extract direct image URL
+    const urlMatch = result.match(/https?:\/\/[^\s"'<>\n]+\.(?:png|jpg|jpeg|webp)(?:\?[^\s"'<>\n]*)?/i);
+    return urlMatch ? urlMatch[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Search PvZ Fandom Wiki (Chinese version) for a plant image URL.
  * Uses the free MediaWiki API — no key needed.
  */
@@ -93,21 +169,52 @@ async function searchFandomWikiImage(term: string): Promise<string | null> {
  *   3. Name + " pvz fusion"
  * Returns null if nothing found.
  */
-export async function findIngredientImageUrl(nameCN: string): Promise<string | null> {
+export async function findIngredientImageUrl(
+  nameCN: string,
+  nameVN?: string,
+  aiConfig?: AIConfig
+): Promise<string | null> {
   if (!nameCN || !nameCN.trim()) return null;
   const name = nameCN.trim();
-  const searches = [name, `${name} pvz`, `${name} pvz fusion`];
-  for (const term of searches) {
-    addMonitorLog(`  🔍 Tìm ảnh: "${term}"`);
+
+  // Step 1: Fandom Wiki search with Chinese name variants
+  const cnSearches = [name, `${name} pvz`, `${name} pvz fusion`, `${name} 植物`];
+  for (const term of cnSearches) {
+    addMonitorLog(`  🔍 Tìm ảnh (CN): "${term}"`);
     const found = await searchFandomWikiImage(term);
     if (found) {
       addMonitorLog(`  ✅ Tìm thấy ảnh cho "${name}"`, "success");
       return found;
     }
   }
+
+  // Step 2: Fandom Wiki search with Vietnamese name (if provided)
+  if (nameVN && nameVN.trim() && nameVN.trim().toLowerCase() !== name.toLowerCase()) {
+    const vnSearches = [nameVN.trim(), `${nameVN.trim()} pvz`];
+    for (const term of vnSearches) {
+      addMonitorLog(`  🔍 Tìm ảnh (VN): "${term}"`);
+      const found = await searchFandomWikiImage(term);
+      if (found) {
+        addMonitorLog(`  ✅ Tìm thấy ảnh (VN) cho "${nameVN}"`, "success");
+        return found;
+      }
+    }
+  }
+
+  // Step 3: AI-powered Google Search fallback
+  if (aiConfig && nameVN) {
+    addMonitorLog(`  🤖 Đang dùng AI tìm ảnh cho "${name}" / "${nameVN}"...`);
+    const aiFound = await searchIngredientImageWithAI(aiConfig, name, nameVN);
+    if (aiFound) {
+      addMonitorLog(`  ✅ AI tìm thấy ảnh cho "${nameVN}"`, "success");
+      return aiFound;
+    }
+  }
+
   addMonitorLog(`  ⚠️ Không tìm được ảnh cho "${name}"`, "warning");
   return null;
 }
+
 
 /**
  * Encode ingredient image URLs into the recipe string.
@@ -325,35 +432,55 @@ async function analyzeVideoWithAI(
   description: string,
   thumbnailUrl: string
 ): Promise<any | null> {
-  const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion.
+  // Try to download thumbnail for Gemini Vision (only for Gemini models)
+  let thumbnailBase64: { data: string; mimeType: string } | null = null;
+  if (!aiConfig.model.startsWith("gpt-") && thumbnailUrl) {
+    addMonitorLog("📸 Đang tải thumbnail cho Gemini Vision phân tích...");
+    thumbnailBase64 = await fetchImageAsBase64(thumbnailUrl);
+    if (thumbnailBase64) {
+      addMonitorLog("✅ Thumbnail đã sẵn sàng cho Vision AI");
+    } else {
+      addMonitorLog("⚠️ Không tải được thumbnail, sẽ phân tích từ text", "warning");
+    }
+  }
 
-Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili về game PvZ Fusion (thường bằng tiếng Trung):
+  const visionNote = thumbnailBase64
+    ? `\nTôi đã đính kèm ảnh THUMBNAIL của video. Hãy nhìn vào ảnh để:\n- Xác định cây FUSION KẾT QUẢ trông như thế nào\n- Hỗ trợ xác định tên và hình dạng của 2 cây nguyên liệu`
+    : "";
+
+  const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion (Plants vs Zombies Fusion Edition).${visionNote}
+
+Dưới đây là tiêu đề và mô tả của video YouTube/Bilibili (thường bằng tiếng Trung):
 
 **Tiêu đề gốc:** ${title}
 **Mô tả gốc:** ${description}
 
-Hãy thực hiện các bước sau:
-1. Dịch tiêu đề sang tiếng Việt (tự nhiên, dễ hiểu cho game thủ Việt)
-2. Xác định đây là video giới thiệu NHÂN VẬT FUSION mới hay bản MOD
-3. Trích xuất thông tin và dịch mô tả sang tiếng Việt một cách dễ hiểu
-4. Nếu là fusion: tìm dòng "融合配方" trong mô tả và trích xuất TÊN GỐC TIẼNG TRUNG của 2 nguyên liệu
-5. Nếu là fusion: cố gắng tìm thống kê cây trong mô tả (máu, sát thương, tầm bắt). Nếu không có thì để "?"
+Hãy thực hiện:
+1. Dịch tiêu đề sang tiếng Việt (tự nhiên, đúng tên nhân vật PvZ)
+2. Xác định đây là FUSION hay MOD
+3. Nếu là fusion:
+   - Tìm dòng "融合配方" hoặc "配方" trong mô tả để lấy tên 2 nguyên liệu tiếng Trung
+   - Dịch tên 2 nguyên liệu sang tiếng Việt CHUẨN XÁC (tên nhân vật PvZ gốc, ví dụ: "大嘴花" = "Cây Miệng Rộng", "豌豆射手" = "Cây Bắn Đậu")
+   - Mô tả ngắn visual appearance của từng nguyên liệu (màu sắc, hình dạng chính)
+4. Tìm thống kê (máu, sát thương, tầm bắt) trong mô tả, để "?" nếu không có
 
-Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
+Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown, không giải thích thêm):
 {
   "translatedTitle": "Tên đã dịch sang tiếng Việt",
   "type": "fusion" hoặc "mod",
   "fusionType": "Plant" hoặc "Zombie" (chỉ khi type=fusion),
-  "originalName": "Tên gốc tiếng Trung hoặc tên nhân vật",
-  "recipe": "Công thức lai tạo đã dịch sang tiếng Việt (ví dụ: Hoa Hướng Dương + Cây Đậu)",
-  "ingredient1NameCN": "Tên tiếng Trung nguyên liệu 1, lấy từ dòng 融合配方 (ví dụ: 大嘴花)",
-  "ingredient2NameCN": "Tên tiếng Trung nguyên liệu 2, lấy từ dòng 融合配方 (ví dụ: 胆小菇)",
-  "hp": "Máu của cây, ví dụ: 300, hoặc ? nếu không rõ",
+  "originalName": "Tên gốc tiếng Trung",
+  "recipe": "Công thức lai tạo tiếng Việt (ví dụ: Hoa Hướng Dương + Cây Đậu)",
+  "ingredient1NameCN": "Tên tiếng Trung nguyên liệu 1 (lấy từ 融合配方)",
+  "ingredient1NameVN": "Tên tiếng Việt nguyên liệu 1 (dịch CHUẨN XÁC tên PvZ)",
+  "ingredient2NameCN": "Tên tiếng Trung nguyên liệu 2 (lấy từ 融合配方)",
+  "ingredient2NameVN": "Tên tiếng Việt nguyên liệu 2 (dịch CHUẨN XÁC tên PvZ)",
+  "hp": "Máu, ví dụ: 300, hoặc ? nếu không rõ",
   "damage": "Sát thương, ví dụ: 40, hoặc ? nếu không rõ",
-  "range": "Tầm bắt/phạm vi, ví dụ: 3x3 hoặc ? nếu không rõ",
-  "ability": "Khả năng đặc biệt đã dịch sang tiếng Việt (mô tả kỹ năng, chỉ khi type=fusion)",
-  "description": "Mô tả dễ hiểu bằng tiếng Việt",
-  "version": "Phiên bản nếu có, không thì để 1.0.0",
+  "range": "Tầm bắt, ví dụ: 3x3 hoặc ? nếu không rõ",
+  "ability": "Khả năng đặc biệt tiếng Việt (chỉ khi type=fusion)",
+  "description": "Mô tả dễ hiểu tiếng Việt",
+  "version": "Phiên bản nếu có, không thì 1.0.0",
   "changelog": "Thay đổi nếu là mod"
 }`;
 
@@ -370,9 +497,14 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
       textResult = response.choices[0]?.message?.content || "";
     } else {
       const genAI = new GoogleGenAI({ apiKey: aiConfig.geminiKey });
+      // Build parts: text + optional image for vision
+      const parts: any[] = [{ text: prompt }];
+      if (thumbnailBase64) {
+        parts.push({ inlineData: { mimeType: thumbnailBase64.mimeType, data: thumbnailBase64.data } });
+      }
       const response = await genAI.models.generateContent({
         model: aiConfig.model,
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts }],
         tools: [{ googleSearch: {} }] as any,
       });
       textResult = response.text?.trim() || "";
@@ -384,6 +516,9 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
     if (cleaned.startsWith("```")) {
       cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
     }
+    // Extract JSON from response (in case AI adds extra text around it)
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (jsonMatch) cleaned = jsonMatch[0];
 
     return JSON.parse(cleaned);
   } catch (error: any) {
@@ -391,6 +526,7 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
     return null;
   }
 }
+
 
 /**
  * Main function: check channel and publish if new video found
@@ -488,8 +624,8 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
     if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
       addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
       const [img1, img2] = await Promise.all([
-        findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
-        findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
+        findIngredientImageUrl(analyzed.ingredient1NameCN || "", analyzed.ingredient1NameVN, aiConfig),
+        findIngredientImageUrl(analyzed.ingredient2NameCN || "", analyzed.ingredient2NameVN, aiConfig),
       ]);
       img1Url = img1 || "";
       img2Url = img2 || "";
@@ -632,8 +768,8 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
     if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
       addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
       const [img1, img2] = await Promise.all([
-        findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
-        findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
+        findIngredientImageUrl(analyzed.ingredient1NameCN || "", analyzed.ingredient1NameVN, aiConfig),
+        findIngredientImageUrl(analyzed.ingredient2NameCN || "", analyzed.ingredient2NameVN, aiConfig),
       ]);
       img1Url = img1 || "";
       img2Url = img2 || "";
@@ -736,9 +872,10 @@ export async function bulkUpdateFusionImages(): Promise<{ updated: number; error
 
     try {
       addMonitorLog(`🔍 Tìm ảnh cho fusion #${fusion.id}: "${name1}" + "${name2}"`);
+      const aiConfig = await getAIConfig();
       const [img1, img2] = await Promise.all([
-        fusion.ingredient1Image ? Promise.resolve(fusion.ingredient1Image) : findIngredientImageUrl(name1),
-        fusion.ingredient2Image ? Promise.resolve(fusion.ingredient2Image) : findIngredientImageUrl(name2),
+        fusion.ingredient1Image ? Promise.resolve(fusion.ingredient1Image) : findIngredientImageUrl(name1, undefined, aiConfig),
+        fusion.ingredient2Image ? Promise.resolve(fusion.ingredient2Image) : findIngredientImageUrl(name2, undefined, aiConfig),
       ]);
 
       if (img1 || img2) {
@@ -809,8 +946,8 @@ export async function analyzeSpecificVideo(videoUrl: string): Promise<{ success:
       addMonitorLog(`Phát hiện nguyên liệu gốc: ${analyzed.ingredient1NameCN} + ${analyzed.ingredient2NameCN}`);
       
       const [img1, img2] = await Promise.all([
-        findIngredientImageUrl(analyzed.ingredient1NameCN),
-        findIngredientImageUrl(analyzed.ingredient2NameCN),
+        findIngredientImageUrl(analyzed.ingredient1NameCN || "", analyzed.ingredient1NameVN, aiConfig),
+        findIngredientImageUrl(analyzed.ingredient2NameCN || "", analyzed.ingredient2NameVN, aiConfig),
       ]);
       img1Url = img1 || "";
       img2Url = img2 || "";
