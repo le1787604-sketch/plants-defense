@@ -11,6 +11,9 @@ import { logger } from "./logger";
 import { storage } from "./storage";
 import { addBotLog } from "./bot-logger";
 import { parseWithAI, AIConfig } from "./ai";
+import * as cheerio from "cheerio";
+import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
 import { cache } from "./cache";
 import { broadcastNewContent } from "./broadcast";
 import https from "https";
@@ -322,9 +325,6 @@ async function analyzeVideoWithAI(
   description: string,
   thumbnailUrl: string
 ): Promise<any | null> {
-  const { GoogleGenAI } = await import("@google/genai");
-  const OpenAI = (await import("openai")).default;
-
   const prompt = `Bạn là AI chuyên phân tích video PvZ Fusion.
 
 Dưới đây là tiêu đề và mô tả của một video YouTube/Bilibili về game PvZ Fusion (thường bằng tiếng Trung):
