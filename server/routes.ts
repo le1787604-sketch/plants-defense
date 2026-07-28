@@ -1864,6 +1864,28 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     });
   });
 
+  // ─── Image Proxy (bypass hotlink protection for Fandom Wiki images) ───
+  app.get("/api/img-proxy", async (req, res) => {
+    const url = req.query.url as string;
+    if (!url || (!url.startsWith("https://static.wikia.nocookie.net") && !url.startsWith("https://plantsvszombies.fandom.com"))) {
+      return res.status(400).json({ error: "Invalid URL" });
+    }
+    try {
+      const response = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) return res.status(response.status).end();
+      const contentType = response.headers.get("content-type") || "image/png";
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=604800"); // cache 7 days
+      const buffer = await response.arrayBuffer();
+      res.end(Buffer.from(buffer));
+    } catch {
+      res.status(500).end();
+    }
+  });
+
   // ─── IP Bans Management ───
   app.get("/api/admin/banned-ips", requireAdmin, async (req, res) => {
     try {

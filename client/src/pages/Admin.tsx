@@ -2676,30 +2676,6 @@ function ChannelMonitorPanel() {
         </div>
       </div>
 
-      {/* Bulk update images panel */}
-      <div className="p-6 bg-card rounded-2xl border border-white/10 shadow-xl space-y-3">
-        <div>
-          <h3 className="text-lg font-bold flex items-center gap-2 mb-1">
-            <ImageIcon className="h-5 w-5 text-amber-400" /> Cập nhật ảnh nguyên liệu hàng loạt
-          </h3>
-          <p className="text-sm text-muted-foreground">Tự động tìm kiếm và cập nhật ảnh nguyên liệu cho <b>tất cả</b> fusion đang thiếu ảnh. Dựa vào tên cây trong Công thức để tìm trên Fandom Wiki. Xem Console bên dưới để theo dõi tiến trình.</p>
-        </div>
-        <Button
-          className="gap-2 h-11 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/30 rounded-xl"
-          onClick={async () => {
-            try {
-              await apiRequest("POST", "/api/admin/fusions/update-images", {});
-              toast({ title: "Đã bắt đầu!", description: "Đang tìm ảnh nguyên liệu... Xem Console bên dưới." });
-            } catch (e: any) {
-              toast({ title: "Lỗi", description: e.message, variant: "destructive" });
-            }
-          }}
-        >
-          <ImageIcon className="h-4 w-4" /> Tìm ảnh nguyên liệu cho tất cả fusion
-        </Button>
-      </div>
-
-
       <ChannelMonitorLogs />
     </div>
   );

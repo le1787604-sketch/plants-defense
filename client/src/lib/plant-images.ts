@@ -171,25 +171,33 @@ export function getPlantIngredientImage(name?: string | null, allFusions?: any[]
 
   // 2. Check static dictionary
   if (PLANT_IMAGE_MAP[cleanName]) {
-    return PLANT_IMAGE_MAP[cleanName];
+    return proxyFandomImage(PLANT_IMAGE_MAP[cleanName]);
   }
 
   // Partial match in dictionary
   for (const [key, url] of Object.entries(PLANT_IMAGE_MAP)) {
     if (cleanName.includes(key) || key.includes(cleanName)) {
-      return url;
+      return proxyFandomImage(url);
     }
   }
 
-  // 3. Fallback placeholder / search proxy
+  // 3. Fallback placeholder
   return `https://placehold.co/200x200/1e293b/ffffff?text=${encodeURIComponent(name.trim())}`;
 }
 
 // Removed stripRecipeImages as it's no longer needed
 
+/** Wrap Fandom/Wikia image URLs through our server proxy to bypass hotlink protection */
+function proxyFandomImage(url: string): string {
+  if (!url) return url;
+  if (url.includes("wikia.nocookie.net") || url.includes("fandom.com")) {
+    return `/api/img-proxy?url=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
+
 /**
  * Parses a raw recipe string.
- * Supports embedded ingredient images encoded as: "Recipe text\n~~IMG:url1|url2"
  * Priority: DB images > PLANT_IMAGE_MAP > placeholder
  */
 export function parseRecipe(fusion?: any, allFusions?: any[]): ParsedRecipe | null {
@@ -197,8 +205,8 @@ export function parseRecipe(fusion?: any, allFusions?: any[]): ParsedRecipe | nu
 
   try {
     const cleanRecipe = fusion.recipe.trim();
-    const embeddedImg1 = fusion.ingredient1Image || null;
-    const embeddedImg2 = fusion.ingredient2Image || null;
+    const embeddedImg1 = fusion.ingredient1Image ? proxyFandomImage(fusion.ingredient1Image) : null;
+    const embeddedImg2 = fusion.ingredient2Image ? proxyFandomImage(fusion.ingredient2Image) : null;
 
     // Split by +, &, /, 加, 和, cộng, và
     const parts = cleanRecipe.split(/\s*[\+\&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);

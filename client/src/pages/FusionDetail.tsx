@@ -339,70 +339,67 @@ export default function FusionDetail() {
               {/* Visual Fusion Recipe / Hình Ảnh Lai Tạo */}
               {parsedRecipe && (
                 <div className="mt-5 pt-4 border-t border-white/10">
-                  <div className="text-xs font-bold uppercase tracking-wider text-primary mb-4 flex items-center gap-1.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary mb-3 flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-primary animate-pulse" />
                     <AutoTranslate text="Hình Ảnh Lai Tạo" />
                   </div>
                   
-                  <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-5 px-4 bg-black/40 rounded-2xl border border-white/10">
-                    {/* Ingredient 1 */}
-                    <div className="flex flex-col items-center gap-2 group">
-                      <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-2xl border-2 border-white/20 bg-card/70 p-3 shadow-xl flex items-center justify-center overflow-hidden group-hover:scale-105 group-hover:border-primary/50 transition-all duration-300">
-                        <img
-                          src={parsedRecipe.ingredient1.imageUrl}
-                          alt={parsedRecipe.ingredient1.name}
-                          className="w-full h-full object-contain filter drop-shadow-lg"
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = "https://placehold.co/200x200/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient1.name);
-                          }}
-                        />
+                  {/* Horizontal scroll on small screens */}
+                  <div className="overflow-x-auto pb-2">
+                    <div className="flex items-center gap-3 py-4 px-3 bg-black/40 rounded-2xl border border-white/10 min-w-fit">
+                      {/* Ingredient 1 */}
+                      <div className="flex flex-col items-center gap-2 shrink-0">
+                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 p-2 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
+                          <img
+                            src={parsedRecipe.ingredient1.imageUrl}
+                            alt={parsedRecipe.ingredient1.name}
+                            className="w-full h-full object-contain filter drop-shadow-md"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = "https://placehold.co/100x100/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient1.name.slice(0, 8));
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-center text-foreground w-24 leading-tight line-clamp-2">
+                          <AutoTranslate text={parsedRecipe.ingredient1.name} />
+                        </span>
                       </div>
-                      <span className="text-sm sm:text-base font-bold text-center text-foreground max-w-[130px] sm:max-w-[170px] leading-tight">
-                        <AutoTranslate text={parsedRecipe.ingredient1.name} />
-                      </span>
-                    </div>
 
-                    {/* Plus Sign */}
-                    <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary/20 text-primary border border-primary/40 font-black text-2xl sm:text-3xl shadow-[0_0_16px_hsl(var(--primary)/0.4)] shrink-0">
-                      +
-                    </div>
+                      {/* Plus */}
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/20 text-primary border border-primary/40 font-black text-xl shrink-0">+</div>
 
-                    {/* Ingredient 2 */}
-                    <div className="flex flex-col items-center gap-2 group">
-                      <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-2xl border-2 border-white/20 bg-card/70 p-3 shadow-xl flex items-center justify-center overflow-hidden group-hover:scale-105 group-hover:border-primary/50 transition-all duration-300">
-                        <img
-                          src={parsedRecipe.ingredient2.imageUrl}
-                          alt={parsedRecipe.ingredient2.name}
-                          className="w-full h-full object-contain filter drop-shadow-lg"
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = "https://placehold.co/200x200/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient2.name);
-                          }}
-                        />
+                      {/* Ingredient 2 */}
+                      <div className="flex flex-col items-center gap-2 shrink-0">
+                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 p-2 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
+                          <img
+                            src={parsedRecipe.ingredient2.imageUrl}
+                            alt={parsedRecipe.ingredient2.name}
+                            className="w-full h-full object-contain filter drop-shadow-md"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = "https://placehold.co/100x100/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient2.name.slice(0, 8));
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-center text-foreground w-24 leading-tight line-clamp-2">
+                          <AutoTranslate text={parsedRecipe.ingredient2.name} />
+                        </span>
                       </div>
-                      <span className="text-sm sm:text-base font-bold text-center text-foreground max-w-[130px] sm:max-w-[170px] leading-tight">
-                        <AutoTranslate text={parsedRecipe.ingredient2.name} />
-                      </span>
-                    </div>
 
-                    {/* Equals Sign */}
-                    <div className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 font-black text-2xl sm:text-3xl shadow-[0_0_16px_rgba(245,158,11,0.4)] shrink-0">
-                      =
-                    </div>
+                      {/* Equals */}
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 font-black text-xl shrink-0">=</div>
 
-                    {/* Result Plant */}
-                    <div className="flex flex-col items-center gap-2 group">
-                      <div className="relative w-36 h-36 sm:w-52 sm:h-52 rounded-2xl border-2 border-primary/70 bg-primary/10 p-3 shadow-[0_0_30px_hsl(var(--primary)/0.5)] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-300">
-                        <img
-                          src={getImageUrl(selected.imageUrl)}
-                          alt={selected.name}
-                          className="w-full h-full object-contain filter drop-shadow-xl"
-                        />
+                      {/* Result */}
+                      <div className="flex flex-col items-center gap-2 shrink-0">
+                        <div className="w-28 h-28 rounded-xl border-2 border-primary/70 bg-primary/10 p-2 shadow-[0_0_20px_hsl(var(--primary)/0.4)] flex items-center justify-center overflow-hidden hover:scale-105 transition-all duration-300">
+                          <img
+                            src={getImageUrl(selected.imageUrl)}
+                            alt={selected.name}
+                            className="w-full h-full object-contain filter drop-shadow-lg"
+                          />
+                        </div>
+                        <span className="text-xs font-bold text-center text-primary w-28 leading-tight line-clamp-2">
+                          <AutoTranslate text={selected.name} />
+                        </span>
                       </div>
-                      <span className="text-sm sm:text-base font-bold text-center text-primary max-w-[130px] sm:max-w-[180px] leading-tight">
-                        <AutoTranslate text={selected.name} />
-                      </span>
                     </div>
                   </div>
                 </div>
