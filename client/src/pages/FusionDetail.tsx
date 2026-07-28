@@ -161,7 +161,26 @@ export default function FusionDetail() {
       </div>
 
       <div className="animate-enter bg-card/40 rounded-3xl border border-white/10 p-6 sm:p-8 backdrop-blur-xl">
-        <h1 className="text-3xl font-bold text-shadow mb-8"><AutoTranslate text={selected.name} /></h1>
+        <div className="flex flex-wrap items-center gap-3 mb-8">
+          <h1 className="text-3xl font-bold text-shadow"><AutoTranslate text={selected.name} /></h1>
+          <Badge
+            className={cn(
+              "px-3 py-1.5 text-base font-bold shadow-md backdrop-blur-md border",
+              selected.type === "Plant"
+                ? "bg-primary text-primary-foreground border-transparent shadow-lg"
+                : "bg-purple-900/90 text-purple-100 border-purple-400/50",
+            )}
+          >
+            {selected.type === "Plant" ? <Leaf className="mr-2 h-4 w-4" /> : <Skull className="mr-2 h-4 w-4" />}
+            {selected.type === "Plant" ? t("dex.type.plant") : t("dex.type.zombie")}
+          </Badge>
+          {images.length > 1 && (
+            <Badge className="bg-accent/10 px-3 py-1.5 text-base text-accent border border-accent/20">
+              <Images className="mr-2 h-4 w-4" />
+              {images.length} ảnh
+            </Badge>
+          )}
+        </div>
 
         <div className="grid gap-8 md:grid-cols-[1fr_0.8fr] lg:grid-cols-[1fr_0.9fr]">
           <div className="space-y-6">
@@ -310,25 +329,6 @@ export default function FusionDetail() {
           </div>
 
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge
-                className={cn(
-                  "px-3 py-1.5 text-base font-bold shadow-md backdrop-blur-md border",
-                  selected.type === "Plant"
-                    ? "bg-primary text-primary-foreground border-transparent shadow-lg"
-                    : "bg-purple-900/90 text-purple-100 border-purple-400/50",
-                )}
-              >
-                {selected.type === "Plant" ? <Leaf className="mr-2 h-4 w-4" /> : <Skull className="mr-2 h-4 w-4" />}
-                {selected.type === "Plant" ? t("dex.type.plant") : t("dex.type.zombie")}
-              </Badge>
-              {images.length > 1 && (
-                <Badge className="bg-accent/10 px-3 py-1.5 text-base text-accent border border-accent/20">
-                  <Images className="mr-2 h-4 w-4" />
-                  {images.length} ảnh
-                </Badge>
-              )}
-            </div>
 
             <div className="bg-black/20 p-5 rounded-2xl border border-white/5 space-y-4">
               <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("common.recipe")}</div>
