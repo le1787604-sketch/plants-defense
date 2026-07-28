@@ -49,6 +49,7 @@ export const fusions = pgTable("fusions", {
   createdAt: text("created_at"),
 });
 
+
 export const videos = pgTable("videos", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
