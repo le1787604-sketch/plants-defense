@@ -15,6 +15,7 @@ import { Comments } from "@/components/Comments";
 import { getImageUrl } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { parseRecipe } from "@/lib/plant-images";
 
 /** Build ordered image list: thumbnail first, then gallery images */
 function buildImageList(thumbnailUrl: string, galleryImages?: string | null): string[] {
@@ -146,6 +147,7 @@ export default function FusionDetail() {
 
   const translatedRecipe = useTranslateText(selected?.recipe || "");
   const translatedAbility = useTranslateText(selected?.ability || "");
+  const parsedRecipe = parseRecipe(selected?.recipe || "", fusionsList);
 
   return (
     <GradientShell>
@@ -328,11 +330,81 @@ export default function FusionDetail() {
               )}
             </div>
 
-            <div className="bg-black/20 p-5 rounded-2xl border border-white/5">
-              <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t("common.recipe")}</div>
+            <div className="bg-black/20 p-5 rounded-2xl border border-white/5 space-y-4">
+              <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("common.recipe")}</div>
               <div className="text-base text-foreground/90 leading-relaxed prose prose-invert max-w-none">
                 <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{translatedRecipe}</ReactMarkdown>
               </div>
+
+              {/* Visual Fusion Recipe / Hình Ảnh Lai Tạo */}
+              {parsedRecipe && (
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary mb-3 flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-primary animate-pulse" />
+                    <AutoTranslate text="Hình Ảnh Lai Tạo" />
+                  </div>
+                  
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 py-3 px-3 bg-black/40 rounded-xl border border-white/5">
+                    {/* Ingredient 1 */}
+                    <div className="flex flex-col items-center gap-1.5 group">
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-white/15 bg-card/60 p-2 shadow-md flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                        <img
+                          src={parsedRecipe.ingredient1.imageUrl}
+                          alt={parsedRecipe.ingredient1.name}
+                          className="w-full h-full object-contain filter drop-shadow-md"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = "https://placehold.co/150x150/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient1.name);
+                          }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-semibold text-center text-foreground max-w-[80px] truncate">
+                        <AutoTranslate text={parsedRecipe.ingredient1.name} />
+                      </span>
+                    </div>
+
+                    {/* Plus Sign */}
+                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/20 text-primary border border-primary/30 font-black text-sm shadow-[0_0_8px_hsl(var(--primary)/0.3)] shrink-0">
+                      +
+                    </div>
+
+                    {/* Ingredient 2 */}
+                    <div className="flex flex-col items-center gap-1.5 group">
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-white/15 bg-card/60 p-2 shadow-md flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                        <img
+                          src={parsedRecipe.ingredient2.imageUrl}
+                          alt={parsedRecipe.ingredient2.name}
+                          className="w-full h-full object-contain filter drop-shadow-md"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = "https://placehold.co/150x150/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient2.name);
+                          }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-semibold text-center text-foreground max-w-[80px] truncate">
+                        <AutoTranslate text={parsedRecipe.ingredient2.name} />
+                      </span>
+                    </div>
+
+                    {/* Equals Sign */}
+                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-black text-sm shadow-[0_0_8px_rgba(245,158,11,0.3)] shrink-0">
+                      =
+                    </div>
+
+                    {/* Result Plant */}
+                    <div className="flex flex-col items-center gap-1.5 group">
+                      <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-primary/60 bg-primary/10 p-2 shadow-[0_0_15px_hsl(var(--primary)/0.3)] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                        <img
+                          src={getImageUrl(selected.imageUrl)}
+                          alt={selected.name}
+                          className="w-full h-full object-contain filter drop-shadow-lg"
+                        />
+                      </div>
+                      <span className="text-[11px] font-bold text-center text-primary max-w-[90px] truncate">
+                        <AutoTranslate text={selected.name} />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="bg-black/20 p-5 rounded-2xl border border-white/5">
