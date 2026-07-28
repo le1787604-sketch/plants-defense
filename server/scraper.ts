@@ -50,12 +50,17 @@ export async function scrapeVideoInfo(query: string, sourceUrls?: string[]): Pro
           normalizedUrl = sourceUrl.replace(/\/?$/, "/videos");
         }
 
+        const baseHeaders = [
+          "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Referer: https://www.bilibili.com/"
+        ];
+        if (process.env.BILIBILI_SESSDATA) {
+          baseHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+        }
+
         logger.info(`Fetching recent videos from channel to find query "${searchQuery}"`, { sourceUrl: normalizedUrl });
         const playlistOutput = await youtubedl(normalizedUrl, {
-          addHeader: [
-            "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Referer: https://www.bilibili.com/"
-          ],
+          addHeader: baseHeaders,
           dumpSingleJson: true,
           noWarnings: true,
           flatPlaylist: true,
@@ -98,12 +103,17 @@ export async function scrapeVideoInfo(query: string, sourceUrls?: string[]): Pro
 
     logger.info(`Scraping video for query: "${searchQuery}"`, { targetUrl });
 
+    const globalHeaders = [
+      "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer: https://www.bilibili.com/"
+    ];
+    if (process.env.BILIBILI_SESSDATA) {
+      globalHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+    }
+
     // Ensure we only get 1 item and no playlist metadata
     const output = await youtubedl(targetUrl, {
-      addHeader: [
-        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Referer: https://www.bilibili.com/"
-      ],
+      addHeader: globalHeaders,
       dumpSingleJson: true,
       defaultSearch: "ytsearch",
       noWarnings: true,
