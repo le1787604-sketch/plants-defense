@@ -758,3 +758,101 @@ export async function bulkUpdateFusionImages(): Promise<{ updated: number; error
   addMonitorLog(`🎉 Hoàn tất cập nhật ảnh: ${updated} fusion được cập nhật, ${errors} lỗi`, "success");
   return { updated, errors };
 }
+
+/**
+ * Manually analyze a specific video URL
+ */
+export async function analyzeSpecificVideo(videoUrl: string): Promise<{ success: boolean; message: string }> {
+  addMonitorLog(`=== Bắt đầu phân tích video cụ thể: ${videoUrl} ===`, "info");
+
+  const aiConfig = await getAIConfig();
+  const cookieFile = createBilibiliCookieFile();
+  
+  try {
+    addMonitorLog(`Đang tải thông tin chi tiết video: ${videoUrl}`, "info");
+    const latest = await getFullVideoInfo(videoUrl);
+    
+    if (!latest) {
+      addMonitorLog("Không lấy được dữ liệu video.", "error");
+      return { success: false, message: "Không lấy được dữ liệu video" };
+    }
+
+    const title = latest.title || "Unknown";
+    const description = latest.description || "";
+    const rawThumbnail = latest.thumbnail || "";
+    const finalVideoUrl = latest.url || videoUrl;
+
+    addMonitorLog(`Đang gửi AI phân tích: "${title}"...`, "info");
+
+    const analyzed = await analyzeVideoWithAI(aiConfig, title, description, rawThumbnail);
+    if (!analyzed) {
+      addMonitorLog("AI không thể phân tích được video này.", "error");
+      return { success: false, message: "AI phân tích thất bại" };
+    }
+
+    // Process image ...
+    addMonitorLog("Đang tải ảnh thumbnail về server...");
+    let imageUrl = null;
+    if (rawThumbnail) {
+      const uploaded = await uploadThumbnail(rawThumbnail, title);
+      if (uploaded) imageUrl = uploaded;
+    }
+
+    let finalRecipe = analyzed.recipe;
+    let img1Url = null;
+    let img2Url = null;
+    
+    if (analyzed.type === "fusion" && analyzed.ingredient1NameCN && analyzed.ingredient2NameCN) {
+      addMonitorLog(`Phát hiện nguyên liệu gốc: ${analyzed.ingredient1NameCN} + ${analyzed.ingredient2NameCN}`);
+      
+      const [img1, img2] = await Promise.all([
+        findIngredientImageUrl(analyzed.ingredient1NameCN),
+        findIngredientImageUrl(analyzed.ingredient2NameCN),
+      ]);
+      img1Url = img1 || "";
+      img2Url = img2 || "";
+    }
+
+    addMonitorLog(`Đang đăng bài lên web (loại: ${analyzed.type})...`, "info");
+
+    if (analyzed.type === "fusion") {
+      const fusion = await storage.createFusion({
+        name: analyzed.translatedTitle || analyzed.originalName || title,
+        type: (analyzed.fusionType as "Plant" | "Zombie") || "Plant",
+        recipe: finalRecipe,
+        ability: analyzed.ability || analyzed.description || "Chưa rõ",
+        imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+        fileUrl: null,
+        videoUrl: finalVideoUrl,
+        ingredient1Image: img1Url || null,
+        ingredient2Image: img2Url || null,
+        hp: analyzed.hp && analyzed.hp !== "?" ? analyzed.hp : null,
+        damage: analyzed.damage && analyzed.damage !== "?" ? analyzed.damage : null,
+        range: analyzed.range && analyzed.range !== "?" ? analyzed.range : null,
+      });
+      cache.invalidate("fusions"); cache.invalidate("search"); cache.invalidate("notifications");
+      broadcastNewContent("fusion", fusion.id, fusion.name, fusion.imageUrl ?? undefined);
+      addMonitorLog(`✅ Đã đăng thành công: Fusion "${fusion.name}" (ID: ${fusion.id})`, "success");
+      return { success: true, message: `Đã đăng Fusion: ${fusion.name}` };
+    } else {
+      const mod = await storage.createMod({
+        title: analyzed.translatedTitle || title,
+        version: analyzed.version || "1.0.0",
+        description: analyzed.description || "",
+        changelog: analyzed.changelog || null,
+        imageUrl: imageUrl || `https://placehold.co/1200x630/1F2937/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
+        fileUrl: "#",
+      });
+      cache.invalidate("mods"); cache.invalidate("search"); cache.invalidate("notifications");
+      broadcastNewContent("mod", mod.id, mod.title, mod.imageUrl ?? undefined);
+      addMonitorLog(`✅ Đã đăng thành công: Mod "${mod.title}" (ID: ${mod.id})`, "success");
+      return { success: true, message: `Đã đăng Mod: ${mod.title}` };
+    }
+  } catch (error: any) {
+    addMonitorLog(`Lỗi khi phân tích video: ${error.message}`, "error");
+    return { success: false, message: error.message };
+  } finally {
+    cleanupCookieFile(cookieFile);
+  }
+}
+

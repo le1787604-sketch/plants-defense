@@ -37,7 +37,7 @@ import {
 import { getBotLogs } from "./bot-logger";
 import { resetAIClient } from "./ai";
 import { verifyVideoSource } from "./scraper";
-import { runChannelMonitor, getMonitorLogs, analyzeLatestVideo, bulkUpdateFusionImages, ChannelMonitorConfig } from "./channel-monitor";
+import { runChannelMonitor, getMonitorLogs, analyzeLatestVideo, analyzeSpecificVideo, bulkUpdateFusionImages, ChannelMonitorConfig } from "./channel-monitor";
 import { isDriveReady, getDriveStorageInfo, resetDriveClient, getGoogleAuthUrl, exchangeAuthCode } from "./google-drive";
 import { encryptString } from "./crypto";
 import { runCleanup } from "./drive-cleanup";
@@ -1849,6 +1849,18 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     res.json({ success: true, message: "Đang phân tích video mới nhất..." });
     analyzeLatestVideo(channelUrl).catch(err => {
       logger.error("Manual analyze latest failed", { error: err.message });
+    });
+  });
+
+  app.post("/api/channel-monitor/analyze-specific", requireAdmin, async (req, res) => {
+    const { videoUrl } = req.body;
+    if (!videoUrl || typeof videoUrl !== "string") {
+      return res.status(400).json({ error: "videoUrl is required" });
+    }
+    // Run in background, respond immediately
+    res.json({ success: true, message: "Đang phân tích video..." });
+    analyzeSpecificVideo(videoUrl).catch(err => {
+      logger.error("Manual analyze specific failed", { error: err.message });
     });
   });
 

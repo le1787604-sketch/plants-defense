@@ -2609,6 +2609,26 @@ function ChannelMonitorPanel() {
     }
   };
 
+  const [specificVideoUrl, setSpecificVideoUrl] = React.useState("");
+  const [analyzingSpecific, setAnalyzingSpecific] = React.useState(false);
+
+  const analyzeSpecific = async () => {
+    if (!specificVideoUrl.trim()) {
+      toast({ title: "Lỗi", description: "Link video trống!", variant: "destructive" });
+      return;
+    }
+    setAnalyzingSpecific(true);
+    try {
+      await apiRequest("POST", "/api/channel-monitor/analyze-specific", { videoUrl: specificVideoUrl });
+      toast({ title: "Đã gửi lệnh", description: "AI đang phân tích video này... Xem Console phía dưới!" });
+      setSpecificVideoUrl(""); // clear after sending
+    } catch (e: any) {
+      toast({ title: "Lỗi", description: e.message, variant: "destructive" });
+    } finally {
+      setAnalyzingSpecific(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="p-6 bg-card rounded-2xl border border-white/10 shadow-xl space-y-5">
@@ -2660,6 +2680,29 @@ function ChannelMonitorPanel() {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="pt-4 mt-4 border-t border-white/5 space-y-3">
+          <Label className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">Phân tích một video cụ thể</Label>
+          <div className="flex items-center gap-2">
+            <Input 
+              value={specificVideoUrl} 
+              onChange={e => setSpecificVideoUrl(e.target.value)} 
+              placeholder="Dán link video YouTube hoặc Bilibili vào đây..." 
+              className="bg-white/5 border-white/10 h-11 rounded-xl font-mono text-sm"
+            />
+            <Button 
+              variant="outline" 
+              size="sm"
+              className="h-11 px-4 rounded-xl gap-1.5 border-blue-500/30 text-blue-400 hover:bg-blue-500/10 shrink-0 text-sm whitespace-nowrap"
+              disabled={analyzingSpecific || !specificVideoUrl.trim()}
+              onClick={analyzeSpecific}
+              title="Phân tích và thêm video này ngay lập tức"
+            >
+              <Sparkles className={cn("h-4 w-4", analyzingSpecific && "animate-pulse")} />
+              {analyzingSpecific ? "Đang phân tích..." : "Phân tích ngay"}
+            </Button>
+          </div>
         </div>
 
         {config?.lastCheckedAt && (
