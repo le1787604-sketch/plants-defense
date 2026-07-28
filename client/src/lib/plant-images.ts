@@ -145,15 +145,24 @@ const PLANT_IMAGE_MAP: Record<string, string> = {
 /**
  * Gets a clean HD image URL for a plant name.
  */
-export function getPlantIngredientImage(name: string, allFusions?: any[]): string {
+export function getPlantIngredientImage(name?: string | null, allFusions?: any[]): string {
+  if (!name || typeof name !== "string") {
+    return "https://placehold.co/200x200/1e293b/ffffff?text=Plant";
+  }
+
   const cleanName = name.trim().toLowerCase();
+  if (!cleanName) {
+    return "https://placehold.co/200x200/1e293b/ffffff?text=Plant";
+  }
   
   // 1. Check if matches existing fusion in DB
   if (allFusions && Array.isArray(allFusions)) {
-    const matched = allFusions.find(f => f.name.trim().toLowerCase() === cleanName);
-    if (matched && matched.imageUrl) {
-      return matched.imageUrl;
-    }
+    try {
+      const matched = allFusions.find(f => f && typeof f.name === "string" && f.name.trim().toLowerCase() === cleanName);
+      if (matched && matched.imageUrl) {
+        return matched.imageUrl;
+      }
+    } catch {}
   }
 
   // 2. Check static dictionary
@@ -175,24 +184,30 @@ export function getPlantIngredientImage(name: string, allFusions?: any[]): strin
 /**
  * Parses a raw recipe string like "Nấm Phun + Hoa Kim Tiền" or "大嘴花+胆小菇"
  */
-export function parseRecipe(recipeStr: string, allFusions?: any[]): ParsedRecipe | null {
-  if (!recipeStr) return null;
+export function parseRecipe(recipeStr?: string | null, allFusions?: any[]): ParsedRecipe | null {
+  if (!recipeStr || typeof recipeStr !== "string") return null;
 
-  // Split by +, &, 和, 加, cộng, hoặc, /
-  const parts = recipeStr.split(/\s*[\+&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);
-  if (parts.length < 2) return null;
+  try {
+    // Split by +, &, 和, 加, cộng, hoặc, /
+    const parts = recipeStr.split(/\s*[\+&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
 
-  const ing1Name = parts[0];
-  const ing2Name = parts[1];
+    const ing1Name = parts[0];
+    const ing2Name = parts[1];
 
-  return {
-    ingredient1: {
-      name: ing1Name,
-      imageUrl: getPlantIngredientImage(ing1Name, allFusions),
-    },
-    ingredient2: {
-      name: ing2Name,
-      imageUrl: getPlantIngredientImage(ing2Name, allFusions),
-    },
-  };
+    if (!ing1Name || !ing2Name) return null;
+
+    return {
+      ingredient1: {
+        name: ing1Name,
+        imageUrl: getPlantIngredientImage(ing1Name, allFusions),
+      },
+      ingredient2: {
+        name: ing2Name,
+        imageUrl: getPlantIngredientImage(ing2Name, allFusions),
+      },
+    };
+  } catch (err) {
+    return null;
+  }
 }

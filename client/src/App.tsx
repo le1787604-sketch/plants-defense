@@ -143,20 +143,22 @@ function Router() {
           <GlobalPrefetch />
           <PageTransition>
             <React.Suspense fallback={<PageSkeleton />}>
-              <Switch>
-                <Route path="/" component={Home} />
-                <Route path="/mods" component={Mods} />
-                <Route path="/mods/:id" component={ModDetail} />
-                <Route path="/dex" component={FusionDex} />
-                <Route path="/dex/:id" component={FusionDetail} />
-                <Route path="/videos" component={Videos} />
-                <Route path="/admin" component={Admin} />
-                <Route path="/settings" component={Settings} />
-                <Route path="/login" component={Login} />
-                <Route path="/register" component={Register} />
-                <Route path="/category/:slug" component={CategoryPage} />
-                <Route component={NotFound} />
-              </Switch>
+              <ErrorBoundary resetKey={useLocation()[0]}>
+                <Switch>
+                  <Route path="/" component={Home} />
+                  <Route path="/mods" component={Mods} />
+                  <Route path="/mods/:id" component={ModDetail} />
+                  <Route path="/dex" component={FusionDex} />
+                  <Route path="/dex/:id" component={FusionDetail} />
+                  <Route path="/videos" component={Videos} />
+                  <Route path="/admin" component={Admin} />
+                  <Route path="/settings" component={Settings} />
+                  <Route path="/login" component={Login} />
+                  <Route path="/register" component={Register} />
+                  <Route path="/category/:slug" component={CategoryPage} />
+                  <Route component={NotFound} />
+                </Switch>
+              </ErrorBoundary>
             </React.Suspense>
           </PageTransition>
         </main>

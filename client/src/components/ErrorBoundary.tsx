@@ -3,6 +3,7 @@ import * as React from "react";
 interface ErrorBoundaryProps {
   children: React.ReactNode;
   fallback?: React.ReactNode;
+  resetKey?: string;
 }
 
 interface ErrorBoundaryState {
@@ -12,7 +13,7 @@ interface ErrorBoundaryState {
 
 /**
  * Error boundary — catches React render errors and shows a fallback UI
- * instead of crashing the entire app. Includes retry functionality.
+ * instead of crashing the entire app. Includes retry and auto-reset functionality.
  */
 export class ErrorBoundary extends React.Component<
   ErrorBoundaryProps,
@@ -25,6 +26,12 @@ export class ErrorBoundary extends React.Component<
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps) {
+    if (this.props.resetKey !== prevProps.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, error: null });
+    }
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
@@ -46,8 +53,12 @@ export class ErrorBoundary extends React.Component<
   }
 
   handleRetry = () => {
-    // A hard reload is usually safer for an SPA crash to reset dirty state
-    window.location.reload();
+    this.setState({ hasError: false, error: null });
+  };
+
+  handleGoHome = () => {
+    this.setState({ hasError: false, error: null });
+    window.location.href = "/";
   };
 
   render() {
@@ -95,30 +106,57 @@ export class ErrorBoundary extends React.Component<
           >
             Có lỗi không mong muốn xảy ra. Vui lòng thử lại.
           </p>
-          <button
-            onClick={this.handleRetry}
-            style={{
-              padding: "0.5rem 1.5rem",
-              borderRadius: "0.5rem",
-              border: "1px solid rgba(255,255,255,0.2)",
-              background: "rgba(255,255,255,0.05)",
-              color: "#fff",
-              cursor: "pointer",
-              fontSize: "0.9rem",
-              fontWeight: 600,
-              transition: "all 0.2s",
-            }}
-            onMouseOver={(e) => {
-              (e.target as HTMLButtonElement).style.background =
-                "rgba(255,255,255,0.1)";
-            }}
-            onMouseOut={(e) => {
-              (e.target as HTMLButtonElement).style.background =
-                "rgba(255,255,255,0.05)";
-            }}
-          >
-            Thử lại
-          </button>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center" }}>
+            <button
+              onClick={this.handleRetry}
+              style={{
+                padding: "0.5rem 1.5rem",
+                borderRadius: "0.5rem",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(255,255,255,0.05)",
+                color: "#fff",
+                cursor: "pointer",
+                fontSize: "0.9rem",
+                fontWeight: 600,
+                transition: "all 0.2s",
+              }}
+              onMouseOver={(e) => {
+                (e.target as HTMLButtonElement).style.background =
+                  "rgba(255,255,255,0.1)";
+              }}
+              onMouseOut={(e) => {
+                (e.target as HTMLButtonElement).style.background =
+                  "rgba(255,255,255,0.05)";
+              }}
+            >
+              Thử lại
+            </button>
+
+            <button
+              onClick={this.handleGoHome}
+              style={{
+                padding: "0.5rem 1.5rem",
+                borderRadius: "0.5rem",
+                border: "1px solid rgba(34,197,94,0.4)",
+                background: "rgba(34,197,94,0.15)",
+                color: "#22c55e",
+                cursor: "pointer",
+                fontSize: "0.9rem",
+                fontWeight: 600,
+                transition: "all 0.2s",
+              }}
+              onMouseOver={(e) => {
+                (e.target as HTMLButtonElement).style.background =
+                  "rgba(34,197,94,0.25)";
+              }}
+              onMouseOut={(e) => {
+                (e.target as HTMLButtonElement).style.background =
+                  "rgba(34,197,94,0.15)";
+              }}
+            >
+              Về Trang Chủ
+            </button>
+          </div>
         </div>
       );
     }
