@@ -1236,6 +1236,31 @@ export default function Admin() {
               />
             </Field>
 
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <FileUploadField
+                  label="Ảnh Nguyên Liệu 1"
+                  description="Ảnh cây/nhân vật gốc 1"
+                  value={fusionForm.watch("ingredient1Image") ?? ""}
+                  onChange={(url) => fusionForm.setValue("ingredient1Image", url, { shouldValidate: true })}
+                />
+                {fusionForm.formState.errors.ingredient1Image && (
+                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient1Image.message}</p>
+                )}
+              </div>
+              <div>
+                <FileUploadField
+                  label="Ảnh Nguyên Liệu 2"
+                  description="Ảnh cây/nhân vật gốc 2"
+                  value={fusionForm.watch("ingredient2Image") ?? ""}
+                  onChange={(url) => fusionForm.setValue("ingredient2Image", url, { shouldValidate: true })}
+                />
+                {fusionForm.formState.errors.ingredient2Image && (
+                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient2Image.message}</p>
+                )}
+              </div>
+            </div>
+
             <div className="flex gap-3 pt-4">
               <Button
                 type="submit"
