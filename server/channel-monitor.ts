@@ -17,7 +17,37 @@ import https from "https";
 import http from "http";
 import path from "path";
 import fs from "fs";
+import os from "os";
 import { uploadImageToDrive } from "./google-drive";
+
+/**
+ * Write BILIBILI_SESSDATA to a Netscape cookie file for yt-dlp.
+ * Returns the temp file path, or null if no SESSDATA configured.
+ * Caller must delete the file after use.
+ */
+function createBilibiliCookieFile(): string | null {
+  const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
+  if (!sessdata) return null;
+  try {
+    const tmpPath = path.join(os.tmpdir(), `bili_cookies_${Date.now()}.txt`);
+    // Netscape cookie file format required by yt-dlp
+    const content = [
+      "# Netscape HTTP Cookie File",
+      "# This file is generated automatically. Do not edit.",
+      `.bilibili.com\tTRUE\t/\tFALSE\t0\tSESSDATA\t${sessdata}`,
+    ].join("\n") + "\n";
+    fs.writeFileSync(tmpPath, content, "utf8");
+    return tmpPath;
+  } catch {
+    return null;
+  }
+}
+
+/** Delete a temp cookie file safely */
+function cleanupCookieFile(filePath: string | null) {
+  if (!filePath) return;
+  try { fs.unlinkSync(filePath); } catch { }
+}
 
 export interface ChannelMonitorConfig {
   enabled: boolean;
@@ -127,24 +157,21 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
   const normalizedUrl = normalizeChannelUrl(channelUrl);
   addMonitorLog(`Đang kiểm tra kênh: ${channelUrl}`);
 
+  const cookieFile = createBilibiliCookieFile();
   try {
-    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
-    const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
-    if (sessdata) {
-      // yt-dlp addHeader format: "HeaderName:value" (no space after colon)
-      baseHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
-    }
-
-    const output = await youtubedl(normalizedUrl, {
+    const ytdlpOptions: any = {
       dumpSingleJson: true,
       noWarnings: true,
       flatPlaylist: true,
       playlistEnd: 5, // Only check the 5 most recent videos
       ignoreErrors: true,
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: baseHeaders,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
       extractorArgs: "bilibili:player_client=web",
-    }) as any;
+    };
+    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+
+    const output = await youtubedl(normalizedUrl, ytdlpOptions) as any;
 
     if (!output) {
       addMonitorLog("Không lấy được dữ liệu từ kênh.", "warning");
@@ -187,6 +214,8 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
   } catch (error: any) {
     addMonitorLog(`Lỗi khi kiểm tra kênh: ${error.message}`, "error");
     return null;
+  } finally {
+    cleanupCookieFile(cookieFile);
   }
 }
 
@@ -194,26 +223,26 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
  * Get full video info including description from the video URL
  */
 async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
+  const cookieFile = createBilibiliCookieFile();
   try {
     addMonitorLog(`Đang tải thông tin chi tiết video...`);
-    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
-    const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
-    if (sessdata) {
-      baseHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
-    }
-
-    const output = await youtubedl(videoUrl, {
+    const ytdlpOptions: any = {
       dumpSingleJson: true,
       noWarnings: true,
       skipDownload: true,
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: baseHeaders,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
       extractorArgs: "bilibili:player_client=web",
-    }) as any;
+    };
+    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+
+    const output = await youtubedl(videoUrl, ytdlpOptions) as any;
     return output || null;
   } catch (error: any) {
     addMonitorLog(`Lỗi khi lấy thông tin video: ${error.message}`, "error");
     return null;
+  } finally {
+    cleanupCookieFile(cookieFile);
   }
 }
 
@@ -437,25 +466,23 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
   const normalizedUrl = normalizeChannelUrl(channelUrl);
   const aiConfig = await getAIConfig();
 
+  const cookieFile = createBilibiliCookieFile();
   try {
     // Fetch latest video (no date filter)
     addMonitorLog("Đang lấy danh sách video mới nhất...", "info");
-    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
-    const manualHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
-    if (sessdata) {
-      manualHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
-    }
-
-    const output = await youtubedl(normalizedUrl, {
+    const ytdlpOptions: any = {
       dumpSingleJson: true,
       noWarnings: true,
       flatPlaylist: true,
       playlistEnd: 1,
       ignoreErrors: true,
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: manualHeaders,
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
       extractorArgs: "bilibili:player_client=web",
-    }) as any;
+    };
+    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+
+    const output = await youtubedl(normalizedUrl, ytdlpOptions) as any;
 
     if (!output) {
       addMonitorLog("Không lấy được dữ liệu từ kênh.", "error");
@@ -539,6 +566,8 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
   } catch (error: any) {
     addMonitorLog(`Lỗi khi phân tích thủ công: ${error.message}`, "error");
     return { success: false, message: error.message };
+  } finally {
+    cleanupCookieFile(cookieFile);
   }
 }
 
