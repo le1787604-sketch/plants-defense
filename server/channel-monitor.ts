@@ -797,7 +797,7 @@ export async function analyzeSpecificVideo(videoUrl: string): Promise<{ success:
     addMonitorLog("Đang tải ảnh thumbnail về server...");
     let imageUrl = null;
     if (rawThumbnail) {
-      const uploaded = await uploadThumbnail(rawThumbnail, title);
+      const uploaded = await downloadThumbnail(rawThumbnail);
       if (uploaded) imageUrl = uploaded;
     }
 
