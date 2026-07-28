@@ -186,14 +186,33 @@ export function getPlantIngredientImage(name?: string | null, allFusions?: any[]
 }
 
 /**
- * Parses a raw recipe string like "Nấm Phun + Hoa Kim Tiền" or "大嘴花+胆小菇"
+ * Parses a raw recipe string.
+ * Supports embedded ingredient images encoded as: "Recipe text\n~~IMG:url1|url2"
+ * Priority: embedded DB images > PLANT_IMAGE_MAP > placeholder
  */
 export function parseRecipe(recipeStr?: string | null, allFusions?: any[]): ParsedRecipe | null {
   if (!recipeStr || typeof recipeStr !== "string") return null;
 
   try {
-    // Split by +, &, 和, 加, cộng, hoặc, /
-    const parts = recipeStr.split(/\s*[\+&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);
+    // Extract embedded ingredient images if present (encoded by channel-monitor)
+    let cleanRecipe = recipeStr;
+    let embeddedImg1: string | null = null;
+    let embeddedImg2: string | null = null;
+
+    const imgMarkerIdx = recipeStr.indexOf("\n~~IMG:");
+    if (imgMarkerIdx !== -1) {
+      cleanRecipe = recipeStr.slice(0, imgMarkerIdx).trim();
+      const imgPart = recipeStr.slice(imgMarkerIdx + 7); // skip "\n~~IMG:"
+      const [raw1, raw2] = imgPart.split("|");
+      embeddedImg1 = raw1?.trim() || null;
+      embeddedImg2 = raw2?.trim() || null;
+      // Treat empty string as null
+      if (!embeddedImg1) embeddedImg1 = null;
+      if (!embeddedImg2) embeddedImg2 = null;
+    }
+
+    // Split by +, &, /, 加, 和, cộng, và
+    const parts = cleanRecipe.split(/\s*[\+\&\/]|加|和|cộng|và\s*/i).map(p => p.trim()).filter(Boolean);
     if (parts.length < 2) return null;
 
     const ing1Name = parts[0];
@@ -204,11 +223,11 @@ export function parseRecipe(recipeStr?: string | null, allFusions?: any[]): Pars
     return {
       ingredient1: {
         name: ing1Name,
-        imageUrl: getPlantIngredientImage(ing1Name, allFusions),
+        imageUrl: embeddedImg1 || getPlantIngredientImage(ing1Name, allFusions),
       },
       ingredient2: {
         name: ing2Name,
-        imageUrl: getPlantIngredientImage(ing2Name, allFusions),
+        imageUrl: embeddedImg2 || getPlantIngredientImage(ing2Name, allFusions),
       },
     };
   } catch (err) {

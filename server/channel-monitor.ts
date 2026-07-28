@@ -49,6 +49,73 @@ function cleanupCookieFile(filePath: string | null) {
   try { fs.unlinkSync(filePath); } catch { }
 }
 
+/**
+ * Search PvZ Fandom Wiki (Chinese version) for a plant image URL.
+ * Uses the free MediaWiki API — no key needed.
+ */
+async function searchFandomWikiImage(term: string): Promise<string | null> {
+  try {
+    // Step 1: Search for matching page on zh fandom wiki
+    const searchUrl = `https://plantsvszombies.fandom.com/zh/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&format=json&srlimit=3&srprop=title`;
+    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(8000) });
+    if (!searchRes.ok) return null;
+    const searchData = await searchRes.json() as any;
+    const pageTitle = searchData?.query?.search?.[0]?.title;
+    if (!pageTitle) return null;
+
+    // Step 2: Get the main image for that page
+    const imgUrl = `https://plantsvszombies.fandom.com/zh/api.php?action=query&titles=${encodeURIComponent(pageTitle)}&prop=pageimages&piprop=original&format=json`;
+    const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(8000) });
+    if (!imgRes.ok) return null;
+    const imgData = await imgRes.json() as any;
+    const pages = imgData?.query?.pages;
+    if (!pages) return null;
+
+    const page = Object.values(pages)[0] as any;
+    const src: string | undefined = page?.original?.source;
+    // Only return clean image URLs (skip revision history blobs)
+    if (src && (src.includes(".png") || src.includes(".jpg") || src.includes(".webp"))) {
+      return src;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Find ingredient image URL by searching with 3 progressive fallbacks:
+ *   1. Raw Chinese name (e.g. "大嘴花")
+ *   2. Name + " pvz"
+ *   3. Name + " pvz fusion"
+ * Returns null if nothing found.
+ */
+async function findIngredientImageUrl(nameCN: string): Promise<string | null> {
+  if (!nameCN || !nameCN.trim()) return null;
+  const name = nameCN.trim();
+  const searches = [name, `${name} pvz`, `${name} pvz fusion`];
+  for (const term of searches) {
+    addMonitorLog(`  🔍 Tìm ảnh: "${term}"`);
+    const found = await searchFandomWikiImage(term);
+    if (found) {
+      addMonitorLog(`  ✅ Tìm thấy ảnh cho "${name}"`, "success");
+      return found;
+    }
+  }
+  addMonitorLog(`  ⚠️ Không tìm được ảnh cho "${name}"`, "warning");
+  return null;
+}
+
+/**
+ * Encode ingredient image URLs into the recipe string.
+ * Format: "<recipe text>\n~~IMG:url1|url2"
+ * Both url1/url2 can be empty string if not found.
+ */
+function encodeIngredientsInRecipe(recipe: string, img1: string, img2: string): string {
+  if (!img1 && !img2) return recipe;
+  return `${recipe}\n~~IMG:${img1}|${img2}`;
+}
+
 export interface ChannelMonitorConfig {
   enabled: boolean;
   channelUrls: string[];
@@ -269,6 +336,7 @@ Hãy thực hiện các bước sau:
 1. Dịch tiêu đề sang tiếng Việt (tự nhiên, dễ hiểu cho game thủ Việt)
 2. Xác định đây là video giới thiệu NHÂN VẬT FUSION mới hay bản MOD
 3. Trích xuất thông tin và dịch mô tả sang tiếng Việt một cách dễ hiểu, thêm • ở đầu mỗi điểm quan trọng
+4. Nếu là fusion: tìm dòng "融合配方" trong mô tả và trích xuất TÊN GỐC TIẾNG TRUNG của 2 nguyên liệu
 
 Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
 {
@@ -276,7 +344,9 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON (không dùng markdown):
   "type": "fusion" hoặc "mod",
   "fusionType": "Plant" hoặc "Zombie" (chỉ khi type=fusion),
   "originalName": "Tên gốc tiếng Trung hoặc tên nhân vật",
-  "recipe": "Công thức lai tạo (chỉ khi type=fusion, ví dụ: Hoa Hướng Dương + Cây Đậu)",
+  "recipe": "Công thức lai tạo đã dịch sang tiếng Việt (ví dụ: Hoa Hướng Dương + Cây Đậu)",
+  "ingredient1NameCN": "Tên tiếng Trung nguyên liệu 1, lấy từ dòng 融合配方 (ví dụ: 大嘴花)",
+  "ingredient2NameCN": "Tên tiếng Trung nguyên liệu 2, lấy từ dòng 融合配方 (ví dụ: 胆小菇)",
   "ability": "Khả năng đặc biệt đã dịch sang tiếng Việt (chỉ khi type=fusion)",
   "description": "Mô tả dễ hiểu bằng tiếng Việt với • ở đầu mỗi dòng",
   "version": "Phiên bản nếu có, không thì để 1.0.0",
@@ -407,6 +477,17 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
       imageUrl = (await downloadThumbnail(rawThumbnail)) || rawThumbnail;
     }
 
+    // Step 5.5: Search ingredient images (fusion only, free Fandom Wiki API)
+    let finalRecipe = analyzed.recipe || "Chưa rõ";
+    if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
+      addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
+      const [img1, img2] = await Promise.all([
+        findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
+        findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
+      ]);
+      finalRecipe = encodeIngredientsInRecipe(finalRecipe, img1 || "", img2 || "");
+    }
+
     // Step 6: Publish to website
     addMonitorLog(`Đang đăng bài lên web (loại: ${analyzed.type})...`);
 
@@ -415,7 +496,7 @@ export async function runChannelMonitor(): Promise<{ ran: boolean; message: stri
         const fusion = await storage.createFusion({
           name: analyzed.translatedTitle || analyzed.originalName || title,
           type: (analyzed.fusionType as "Plant" | "Zombie") || "Plant",
-          recipe: analyzed.recipe || "Chưa rõ",
+          recipe: finalRecipe,
           ability: analyzed.ability || analyzed.description || "Chưa rõ",
           imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
           fileUrl: null,
@@ -532,6 +613,17 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
       imageUrl = (await downloadThumbnail(rawThumbnail)) || rawThumbnail;
     }
 
+    // Search ingredient images (fusion only, free Fandom Wiki API)
+    let finalRecipe = analyzed.recipe || "Chưa rõ";
+    if (analyzed.type === "fusion" && (analyzed.ingredient1NameCN || analyzed.ingredient2NameCN)) {
+      addMonitorLog("🎨 Đang tìm ảnh nguyên liệu...", "info");
+      const [img1, img2] = await Promise.all([
+        findIngredientImageUrl(analyzed.ingredient1NameCN || ""),
+        findIngredientImageUrl(analyzed.ingredient2NameCN || ""),
+      ]);
+      finalRecipe = encodeIngredientsInRecipe(finalRecipe, img1 || "", img2 || "");
+    }
+
     // Publish to website
     addMonitorLog(`Đang đăng bài lên web (loại: ${analyzed.type})...`, "info");
 
@@ -539,7 +631,7 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
       const fusion = await storage.createFusion({
         name: analyzed.translatedTitle || analyzed.originalName || title,
         type: (analyzed.fusionType as "Plant" | "Zombie") || "Plant",
-        recipe: analyzed.recipe || "Chưa rõ",
+        recipe: finalRecipe,
         ability: analyzed.ability || analyzed.description || "Chưa rõ",
         imageUrl: imageUrl || `https://placehold.co/640x640/166534/FFFFFF?text=${encodeURIComponent(analyzed.translatedTitle || title)}`,
         fileUrl: null,
