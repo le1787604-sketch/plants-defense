@@ -93,6 +93,8 @@ const fusionFormSchema = insertFusionSchema.extend({
   galleryImages: z.string().optional(),
   fileUrl: z.string().optional(),
   videoUrl: z.string().optional(),
+  ingredient1Image: z.string().optional(),
+  ingredient2Image: z.string().optional(),
 });
 
 type FusionForm = z.infer<typeof fusionFormSchema>;
@@ -364,6 +366,8 @@ export default function Admin() {
       galleryImages: "",
       fileUrl: "",
       videoUrl: "",
+      ingredient1Image: "",
+      ingredient2Image: "",
     },
   });
 
@@ -407,6 +411,8 @@ export default function Admin() {
       galleryImages: (found as any).galleryImages ?? "",
       fileUrl: found.fileUrl ?? "",
       videoUrl: found.videoUrl ?? "",
+      ingredient1Image: found.ingredient1Image ?? "",
+      ingredient2Image: found.ingredient2Image ?? "",
     });
   }, [editingFusionId, fusions.data, fusionForm]);
 
@@ -453,6 +459,8 @@ export default function Admin() {
       galleryImages: "",
       fileUrl: "",
       videoUrl: "",
+      ingredient1Image: "",
+      ingredient2Image: "",
     });
     setFusionDialogOpen(true);
   }
@@ -1208,6 +1216,31 @@ export default function Admin() {
             {fusionForm.formState.errors.imageUrl && (
               <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.imageUrl.message}</p>
             )}
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <FileUploadField
+                  label="Ảnh Nguyên Liệu 1"
+                  description="Ảnh cây/nhân vật gốc 1"
+                  value={fusionForm.watch("ingredient1Image") ?? ""}
+                  onChange={(url) => fusionForm.setValue("ingredient1Image", url, { shouldValidate: true })}
+                />
+                {fusionForm.formState.errors.ingredient1Image && (
+                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient1Image.message}</p>
+                )}
+              </div>
+              <div>
+                <FileUploadField
+                  label="Ảnh Nguyên Liệu 2"
+                  description="Ảnh cây/nhân vật gốc 2"
+                  value={fusionForm.watch("ingredient2Image") ?? ""}
+                  onChange={(url) => fusionForm.setValue("ingredient2Image", url, { shouldValidate: true })}
+                />
+                {fusionForm.formState.errors.ingredient2Image && (
+                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient2Image.message}</p>
+                )}
+              </div>
+            </div>
             {isAdmin && (
               <FileUploadField
                 label="Ảnh Gallery (Tối đa 10 ảnh)"
@@ -1235,31 +1268,6 @@ export default function Admin() {
                 className="h-12 rounded-2xl border border-white/5 bg-card/35 focus:border-secondary focus:ring-4 focus:ring-secondary/10"
               />
             </Field>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <FileUploadField
-                  label="Ảnh Nguyên Liệu 1"
-                  description="Ảnh cây/nhân vật gốc 1"
-                  value={fusionForm.watch("ingredient1Image") ?? ""}
-                  onChange={(url) => fusionForm.setValue("ingredient1Image", url, { shouldValidate: true })}
-                />
-                {fusionForm.formState.errors.ingredient1Image && (
-                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient1Image.message}</p>
-                )}
-              </div>
-              <div>
-                <FileUploadField
-                  label="Ảnh Nguyên Liệu 2"
-                  description="Ảnh cây/nhân vật gốc 2"
-                  value={fusionForm.watch("ingredient2Image") ?? ""}
-                  onChange={(url) => fusionForm.setValue("ingredient2Image", url, { shouldValidate: true })}
-                />
-                {fusionForm.formState.errors.ingredient2Image && (
-                  <p className="text-xs text-destructive mt-1">{fusionForm.formState.errors.ingredient2Image.message}</p>
-                )}
-              </div>
-            </div>
 
             <div className="flex gap-3 pt-4">
               <Button
