@@ -37,7 +37,7 @@ import {
 import { getBotLogs } from "./bot-logger";
 import { resetAIClient } from "./ai";
 import { verifyVideoSource } from "./scraper";
-import { runChannelMonitor, getMonitorLogs, analyzeLatestVideo, ChannelMonitorConfig } from "./channel-monitor";
+import { runChannelMonitor, getMonitorLogs, analyzeLatestVideo, bulkUpdateFusionImages, ChannelMonitorConfig } from "./channel-monitor";
 import { isDriveReady, getDriveStorageInfo, resetDriveClient, getGoogleAuthUrl, exchangeAuthCode } from "./google-drive";
 import { encryptString } from "./crypto";
 import { runCleanup } from "./drive-cleanup";
@@ -1854,6 +1854,14 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
 
   app.get("/api/channel-monitor/logs", requireAdmin, async (_req, res) => {
     res.json(getMonitorLogs());
+  });
+
+  // ─── Bulk update fusion ingredient images ───
+  app.post("/api/admin/fusions/update-images", requireAdmin, async (_req, res) => {
+    res.json({ success: true, message: "Đang tìm ảnh nguyên liệu cho tất cả fusions... Xem logs để theo dõi." });
+    bulkUpdateFusionImages().catch(err => {
+      logger.error("Bulk update fusion images failed", { error: err.message });
+    });
   });
 
   // ─── IP Bans Management ───

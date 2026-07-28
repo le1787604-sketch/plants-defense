@@ -90,7 +90,7 @@ async function searchFandomWikiImage(term: string): Promise<string | null> {
  *   3. Name + " pvz fusion"
  * Returns null if nothing found.
  */
-async function findIngredientImageUrl(nameCN: string): Promise<string | null> {
+export async function findIngredientImageUrl(nameCN: string): Promise<string | null> {
   if (!nameCN || !nameCN.trim()) return null;
   const name = nameCN.trim();
   const searches = [name, `${name} pvz`, `${name} pvz fusion`];
@@ -702,4 +702,52 @@ export function startChannelMonitorScheduler() {
   }
 
   scheduleNextRun();
+}
+
+/**
+ * Search and update ingredient images for all fusions that are missing them.
+ * Triggered via admin API route.
+ */
+export async function bulkUpdateFusionImages(): Promise<{ updated: number; errors: number }> {
+  const { data: allFusions } = await storage.getFusions();
+  let updated = 0;
+  let errors = 0;
+
+  for (const fusion of allFusions) {
+    if (fusion.ingredient1Image && fusion.ingredient2Image) continue; // already has images
+
+    // Parse recipe to get ingredient names
+    const recipe = fusion.recipe || "";
+    const parts = recipe.split(/\s*[+&/]|加|和|cộng|và\s*/i).map((p: string) => p.trim()).filter(Boolean);
+    if (parts.length < 2) continue;
+
+    const name1 = parts[0];
+    const name2 = parts[1];
+
+    try {
+      addMonitorLog(`🔍 Tìm ảnh cho fusion #${fusion.id}: "${name1}" + "${name2}"`);
+      const [img1, img2] = await Promise.all([
+        fusion.ingredient1Image ? Promise.resolve(fusion.ingredient1Image) : findIngredientImageUrl(name1),
+        fusion.ingredient2Image ? Promise.resolve(fusion.ingredient2Image) : findIngredientImageUrl(name2),
+      ]);
+
+      if (img1 || img2) {
+        await storage.updateFusion(fusion.id, {
+          ingredient1Image: img1 || fusion.ingredient1Image || null,
+          ingredient2Image: img2 || fusion.ingredient2Image || null,
+        } as any);
+        addMonitorLog(`✅ Cập nhật ảnh cho fusion #${fusion.id} thành công`, "success");
+        updated++;
+      }
+    } catch (err: any) {
+      addMonitorLog(`❌ Lỗi khi cập nhật fusion #${fusion.id}: ${err.message}`, "error");
+      errors++;
+    }
+
+    // Small delay to avoid rate limiting
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+
+  addMonitorLog(`🎉 Hoàn tất cập nhật ảnh: ${updated} fusion được cập nhật, ${errors} lỗi`, "success");
+  return { updated, errors };
 }
