@@ -128,9 +128,11 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
   addMonitorLog(`Đang kiểm tra kênh: ${channelUrl}`);
 
   try {
+    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
     const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
-    if (process.env.BILIBILI_SESSDATA) {
-      baseHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+    if (sessdata) {
+      // yt-dlp addHeader format: "HeaderName:value" (no space after colon)
+      baseHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
     }
 
     const output = await youtubedl(normalizedUrl, {
@@ -194,9 +196,10 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
 async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
   try {
     addMonitorLog(`Đang tải thông tin chi tiết video...`);
+    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
     const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
-    if (process.env.BILIBILI_SESSDATA) {
-      baseHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+    if (sessdata) {
+      baseHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
     }
 
     const output = await youtubedl(videoUrl, {
@@ -437,6 +440,12 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
   try {
     // Fetch latest video (no date filter)
     addMonitorLog("Đang lấy danh sách video mới nhất...", "info");
+    const sessdata = (process.env.BILIBILI_SESSDATA || "").trim();
+    const manualHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
+    if (sessdata) {
+      manualHeaders.push(`Cookie:SESSDATA=${sessdata}; buvid3=pvz-fusion-hub; DedeUserID=1`);
+    }
+
     const output = await youtubedl(normalizedUrl, {
       dumpSingleJson: true,
       noWarnings: true,
@@ -444,7 +453,7 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
       playlistEnd: 1,
       ignoreErrors: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      addHeader: manualHeaders,
       extractorArgs: "bilibili:player_client=web",
     }) as any;
 
