@@ -128,6 +128,11 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
   addMonitorLog(`Đang kiểm tra kênh: ${channelUrl}`);
 
   try {
+    const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
+    if (process.env.BILIBILI_SESSDATA) {
+      baseHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+    }
+
     const output = await youtubedl(normalizedUrl, {
       dumpSingleJson: true,
       noWarnings: true,
@@ -135,7 +140,7 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
       playlistEnd: 5, // Only check the 5 most recent videos
       ignoreErrors: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      addHeader: baseHeaders,
       extractorArgs: "bilibili:player_client=web",
     }) as any;
 
@@ -189,12 +194,17 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
 async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
   try {
     addMonitorLog(`Đang tải thông tin chi tiết video...`);
+    const baseHeaders = ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"];
+    if (process.env.BILIBILI_SESSDATA) {
+      baseHeaders.push(`Cookie: SESSDATA=${process.env.BILIBILI_SESSDATA}`);
+    }
+
     const output = await youtubedl(videoUrl, {
       dumpSingleJson: true,
       noWarnings: true,
       skipDownload: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+      addHeader: baseHeaders,
       extractorArgs: "bilibili:player_client=web",
     }) as any;
     return output || null;
