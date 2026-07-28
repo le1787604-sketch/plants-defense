@@ -347,7 +347,7 @@ export default function FusionDetail() {
                   <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 py-3 px-3 bg-black/40 rounded-xl border border-white/5">
                     {/* Ingredient 1 */}
                     <div className="flex flex-col items-center gap-1.5 group">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-white/15 bg-card/60 p-2 shadow-md flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                      <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-2 border-white/15 bg-card/60 p-3 shadow-lg flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
                         <img
                           src={parsedRecipe.ingredient1.imageUrl}
                           alt={parsedRecipe.ingredient1.name}
@@ -357,19 +357,19 @@ export default function FusionDetail() {
                           }}
                         />
                       </div>
-                      <span className="text-[11px] font-semibold text-center text-foreground max-w-[80px] truncate">
+                      <span className="text-xs sm:text-sm font-semibold text-center text-foreground max-w-[100px] sm:max-w-[140px] truncate">
                         <AutoTranslate text={parsedRecipe.ingredient1.name} />
                       </span>
                     </div>
 
                     {/* Plus Sign */}
-                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/20 text-primary border border-primary/30 font-black text-sm shadow-[0_0_8px_hsl(var(--primary)/0.3)] shrink-0">
+                    <div className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-primary/20 text-primary border border-primary/30 font-black text-lg sm:text-xl shadow-[0_0_12px_hsl(var(--primary)/0.3)] shrink-0">
                       +
                     </div>
 
                     {/* Ingredient 2 */}
                     <div className="flex flex-col items-center gap-1.5 group">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-white/15 bg-card/60 p-2 shadow-md flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                      <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-2 border-white/15 bg-card/60 p-3 shadow-lg flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
                         <img
                           src={parsedRecipe.ingredient2.imageUrl}
                           alt={parsedRecipe.ingredient2.name}
@@ -379,19 +379,19 @@ export default function FusionDetail() {
                           }}
                         />
                       </div>
-                      <span className="text-[11px] font-semibold text-center text-foreground max-w-[80px] truncate">
+                      <span className="text-xs sm:text-sm font-semibold text-center text-foreground max-w-[100px] sm:max-w-[140px] truncate">
                         <AutoTranslate text={parsedRecipe.ingredient2.name} />
                       </span>
                     </div>
 
                     {/* Equals Sign */}
-                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-black text-sm shadow-[0_0_8px_rgba(245,158,11,0.3)] shrink-0">
+                    <div className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-black text-lg sm:text-xl shadow-[0_0_12px_rgba(245,158,11,0.3)] shrink-0">
                       =
                     </div>
 
                     {/* Result Plant */}
                     <div className="flex flex-col items-center gap-1.5 group">
-                      <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-primary/60 bg-primary/10 p-2 shadow-[0_0_15px_hsl(var(--primary)/0.3)] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
+                      <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-2xl border-2 border-primary/60 bg-primary/10 p-3 shadow-[0_0_20px_hsl(var(--primary)/0.4)] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-200">
                         <img
                           src={getImageUrl(selected.imageUrl)}
                           alt={selected.name}

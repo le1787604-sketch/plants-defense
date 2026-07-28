@@ -13,6 +13,8 @@ const PLANT_IMAGE_MAP: Record<string, string> = {
   "chomper": "https://static.wikia.nocookie.net/plantsvszombies/images/7/73/Chomper1.png",
   "đại miệng hoa": "https://static.wikia.nocookie.net/plantsvszombies/images/7/73/Chomper1.png",
   "大嘴花": "https://static.wikia.nocookie.net/plantsvszombies/images/7/73/Chomper1.png",
+  "cây ăn thịt": "https://static.wikia.nocookie.net/plantsvszombies/images/7/73/Chomper1.png",
+  "hoa ăn thịt": "https://static.wikia.nocookie.net/plantsvszombies/images/7/73/Chomper1.png",
 
   // Scaredy-shroom
   "scaredy-shroom": "https://static.wikia.nocookie.net/plantsvszombies/images/a/a2/Scaredy-shroom.png",
@@ -20,6 +22,7 @@ const PLANT_IMAGE_MAP: Record<string, string> = {
   "đảm tiểu nấm": "https://static.wikia.nocookie.net/plantsvszombies/images/a/a2/Scaredy-shroom.png",
   "胆小菇": "https://static.wikia.nocookie.net/plantsvszombies/images/a/a2/Scaredy-shroom.png",
   "nấm nhút nhát": "https://static.wikia.nocookie.net/plantsvszombies/images/a/a2/Scaredy-shroom.png",
+  "nấm sợ hãi": "https://static.wikia.nocookie.net/plantsvszombies/images/a/a2/Scaredy-shroom.png",
 
   // Puff-shroom
   "puff-shroom": "https://static.wikia.nocookie.net/plantsvszombies/images/f/f6/Puff-shroom.png",
@@ -83,6 +86,7 @@ const PLANT_IMAGE_MAP: Record<string, string> = {
   // Gatling Pea
   "gatling pea": "https://static.wikia.nocookie.net/plantsvszombies/images/f/f3/Gatling_Pea.png",
   "加特林豌豆": "https://static.wikia.nocookie.net/plantsvszombies/images/f/f3/Gatling_Pea.png",
+  "狙击射手": "https://static.wikia.nocookie.net/plantsvszombies/images/f/f3/Gatling_Pea.png",
 
   // Fume-shroom
   "fume-shroom": "https://static.wikia.nocookie.net/plantsvszombies/images/6/69/Fume-shroom.png",
