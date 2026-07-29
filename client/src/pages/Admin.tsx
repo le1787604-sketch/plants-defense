@@ -1076,7 +1076,14 @@ export default function Admin() {
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={modForm.handleSubmit(onSubmitMod)} className="mt-4 space-y-4" data-testid="admin-mod-form">
+          <form 
+            onSubmit={modForm.handleSubmit(onSubmitMod, (errors) => {
+              const firstError = Object.values(errors)[0]?.message;
+              if (firstError) toast({ title: "Lỗi điền form", description: firstError as string, variant: "destructive" });
+            })} 
+            className="mt-4 space-y-4" 
+            data-testid="admin-mod-form"
+          >
             <div className="grid gap-4 md:grid-cols-2">
               <Field label={t("admin.fields.title")} error={modForm.formState.errors.title?.message} testId="admin-mod-title">
                 <Input
@@ -1173,7 +1180,14 @@ export default function Admin() {
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={fusionForm.handleSubmit(onSubmitFusion)} className="mt-4 space-y-4" data-testid="admin-fusion-form">
+          <form 
+            onSubmit={fusionForm.handleSubmit(onSubmitFusion, (errors) => {
+              const firstError = Object.values(errors)[0]?.message;
+              if (firstError) toast({ title: "Lỗi điền form", description: firstError as string, variant: "destructive" });
+            })} 
+            className="mt-4 space-y-4" 
+            data-testid="admin-fusion-form"
+          >
             <div className="grid gap-4 md:grid-cols-2">
               <Field label={t("admin.fields.name")} error={fusionForm.formState.errors.name?.message} testId="admin-fusion-name">
                 <Input
@@ -1300,7 +1314,14 @@ export default function Admin() {
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={videoForm.handleSubmit(onSubmitVideo)} className="mt-4 space-y-4" data-testid="admin-video-form">
+          <form 
+            onSubmit={videoForm.handleSubmit(onSubmitVideo, (errors) => {
+              const firstError = Object.values(errors)[0]?.message;
+              if (firstError) toast({ title: "Lỗi điền form", description: firstError as string, variant: "destructive" });
+            })} 
+            className="mt-4 space-y-4" 
+            data-testid="admin-video-form"
+          >
             <Field label={t("admin.fields.title")} error={videoForm.formState.errors.title?.message} testId="admin-video-title">
               <Input
                 {...videoForm.register("title")}
