@@ -341,6 +341,7 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
   const normalizedUrl = normalizeChannelUrl(channelUrl);
   addMonitorLog(`Đang kiểm tra kênh: ${channelUrl}`);
 
+  const isBilibili = normalizedUrl.includes("bilibili.com");
   const cookieFile = createBilibiliCookieFile();
   try {
     const ytdlpOptions: any = {
@@ -350,10 +351,12 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
       playlistEnd: 5, // Only check the 5 most recent videos
       ignoreErrors: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
-      extractorArgs: "bilibili:player_client=web",
+      ...(isBilibili ? {
+        addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+        extractorArgs: "bilibili:player_client=web",
+      } : {}),
     };
-    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+    if (isBilibili && cookieFile) ytdlpOptions.cookies = cookieFile;
 
     const output = await youtubedl(normalizedUrl, ytdlpOptions) as any;
 
@@ -407,6 +410,7 @@ async function getLatestVideoFromChannel(channelUrl: string): Promise<any | null
  * Get full video info including description from the video URL
  */
 async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
+  const isBilibili = videoUrl.includes("bilibili.com");
   const cookieFile = createBilibiliCookieFile();
   try {
     addMonitorLog(`Đang tải thông tin chi tiết video...`);
@@ -415,10 +419,12 @@ async function getFullVideoInfo(videoUrl: string): Promise<any | null> {
       noWarnings: true,
       skipDownload: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
-      extractorArgs: "bilibili:player_client=web",
+      ...(isBilibili ? {
+        addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+        extractorArgs: "bilibili:player_client=web",
+      } : {}),
     };
-    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+    if (isBilibili && cookieFile) ytdlpOptions.cookies = cookieFile;
 
     const output = await youtubedl(videoUrl, ytdlpOptions) as any;
     return output || null;
@@ -702,6 +708,7 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
   const normalizedUrl = normalizeChannelUrl(channelUrl);
   const aiConfig = await getAIConfig();
 
+  const isBilibili = normalizedUrl.includes("bilibili.com");
   const cookieFile = createBilibiliCookieFile();
   try {
     // Fetch latest video (no date filter)
@@ -713,10 +720,12 @@ export async function analyzeLatestVideo(channelUrl: string): Promise<{ success:
       playlistEnd: 1,
       ignoreErrors: true,
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-      addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
-      extractorArgs: "bilibili:player_client=web",
+      ...(isBilibili ? {
+        addHeader: ["Referer:https://www.bilibili.com", "Origin:https://www.bilibili.com"],
+        extractorArgs: "bilibili:player_client=web",
+      } : {}),
     };
-    if (cookieFile) ytdlpOptions.cookies = cookieFile;
+    if (isBilibili && cookieFile) ytdlpOptions.cookies = cookieFile;
 
     const output = await youtubedl(normalizedUrl, ytdlpOptions) as any;
 
