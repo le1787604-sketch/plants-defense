@@ -31,6 +31,10 @@ Quy tắc:
 3. Luôn cố gắng tìm phiên bản (version) từ nội dung. Nếu không tìm thấy, dùng "1.0.0".
 4. BẮT BUỘC SỬ DỤNG DẤU CHẤM LƠ LỬNG: Ở các phần description, ability, hoặc changelog, nếu liệt kê các đặc điểm riêng biệt, BẮT BUỘC phải dùng dấu chấm lơ lửng ('• ') ở đầu mỗi dòng. KHÔNG viết dính liền thành một đoạn văn dài.
 5. Phân tích phải bao quát toàn bộ nội dung trong ảnh, text và mô tả video. Ưu tiên thông tin từ mô tả Video và kết quả tìm kiếm Google nếu có sự mâu thuẫn.
+6. CHANGELOG phải được viết theo định dạng DANH SÁCH RÕ RÀNG: mỗi mục thay đổi trên một dòng riêng, bắt đầu bằng '• '. Nhóm theo chủ đề nếu có nhiều loại thay đổi. Ví dụ:
+   • Tên Hiệu Ứng: Mô tả ngắn gọn hiệu ứng đó
+   • Tên Hiệu Ứng 2: Mô tả ngắn gọn
+   KHÔNG viết dạng JSON, KHÔNG dùng dấu ngoặc kép, KHÔNG viết dính liền thành đoạn văn.
 
 Trả về ĐÚNG ĐỊNH DẠNG JSON sau (không thêm markdown code block):
 {
@@ -41,7 +45,7 @@ Trả về ĐÚNG ĐỊNH DẠNG JSON sau (không thêm markdown code block):
   "description": "Mô tả ngắn gọn",
   "recipe": "Công thức ghép (chỉ khi type = fusion)",
   "ability": "Khả năng đặc biệt (chỉ khi type = fusion)",
-  "changelog": "Những thay đổi (chỉ khi type = mod)"
+  "changelog": "• Hiệu ứng 1: Mô tả\n• Hiệu ứng 2: Mô tả (chỉ khi type = mod)"
 }`;
 
 let genAI: GoogleGenAI | null = null;
@@ -64,6 +68,53 @@ function getOpenAI(apiKey: string): OpenAI {
 export function resetAIClient(): void {
   genAI = null;
   openai = null;
+}
+
+/**
+ * Post-process changelog string: convert raw JSON-style or run-on text
+ * into clean bullet-point list format.
+ * Handles cases like: {"Key1":"Value1"."Key2":"Value2"} or "Key1: Val1."Key2: Val2"
+ */
+export function formatChangelog(raw: string): string {
+  if (!raw) return raw;
+
+  // Already well-formatted (has bullet points and newlines) — return as-is
+  if (raw.includes("• ") && raw.includes("\n")) return raw.trim();
+
+  let text = raw.trim();
+
+  // Case 1: looks like a JSON object string → parse and convert to bullets
+  if (text.startsWith("{") && text.endsWith("}")) {
+    try {
+      const obj = JSON.parse(text) as Record<string, string>;
+      return Object.entries(obj)
+        .map(([k, v]) => `• ${k}: ${v}`)
+        .join("\n");
+    } catch {
+      // Not valid JSON, fall through to string parsing
+    }
+  }
+
+  // Case 2: AI returned run-on string with "." as separator between items
+  // e.g. `"Mắt May Mắn: Giảm 75.""Cường Hóa Vòng Lặp 1: Tăng 20% máu."`
+  // Split on patterns like: `."` or `"."` or just `."`
+  // We try to identify entries by looking for repeated Key: Value patterns
+  text = text
+    .replace(/^["'{}\[\]]+|["'{}\[\]]+$/g, "") // strip outer quotes/braces
+    .replace(/"\s*\.\s*"/g, "\n")               // "." → newline
+    .replace(/\.\s*"/g, "\n")                   // ." → newline
+    .replace(/"\s*\./g, "\n")                   // ". → newline
+    .replace(/•\s*/g, "");                      // strip existing bullets to re-add
+
+  // Split into lines and re-bullet each non-empty line
+  const lines = text
+    .split(/\n/)
+    .map(l => l.replace(/^["'\s]+|["'\s]+$/g, "").trim())
+    .filter(l => l.length > 0);
+
+  if (lines.length === 0) return raw;
+
+  return lines.map(l => `• ${l}`).join("\n");
 }
 
 // Generic placeholder captions that contain no useful entity name
@@ -273,6 +324,11 @@ async function doParseWithAI(
 
       if (!parsed.title || !parsed.type) {
         throw new Error("AI response missing required fields");
+      }
+
+      // Post-process: clean up changelog if AI returned JSON-style string
+      if (parsed.changelog) {
+        parsed.changelog = formatChangelog(parsed.changelog);
       }
 
       return parsed;

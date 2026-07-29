@@ -141,7 +141,12 @@ export default function ModDetail() {
   const safeIdx = images.length > 0 ? Math.min(Math.max(currentImageIdx, 0), images.length - 1) : 0;
 
   const translatedDesc = useTranslateText(selected?.description || "");
-  const translatedChangelog = useTranslateText(selected?.changelog || "");
+  const rawChangelog = useTranslateText(selected?.changelog || "");
+  // Convert • bullet points to proper markdown list items for ReactMarkdown
+  const translatedChangelog = rawChangelog
+    .split("\n")
+    .map(line => line.startsWith("• ") ? `- ${line.slice(2)}` : line)
+    .join("\n");
 
   return (
     <GradientShell>
