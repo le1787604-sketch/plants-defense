@@ -1429,12 +1429,21 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
         const filePath = req.file.path;
         // Upload to Drive
         const stream = fs.createReadStream(filePath);
-        const url = await uploadImageToDrive(stream, req.file.filename, req.file.mimetype);
-        
-        // Delete temp file from server
-        try { fs.unlinkSync(filePath); } catch (e) {}
+        let url;
+        try {
+          url = await uploadImageToDrive(stream, req.file.filename, req.file.mimetype);
+          // Delete temp file from server if drive upload succeeded
+          try { fs.unlinkSync(filePath); } catch (e) {}
+        } catch (driveErr: any) {
+          if (driveErr.message?.includes("not configured") || driveErr.message?.includes("not set")) {
+            url = `/uploads/${req.file.filename}`;
+            logger.warn("Google Drive not configured, falling back to local storage", { filename: req.file.filename });
+          } else {
+            throw driveErr;
+          }
+        }
 
-        logger.info("File uploaded to Drive", {
+        logger.info("File uploaded successfully", {
           userId: (req.user as any)?.id,
           mimeType: req.file.mimetype,
           size: req.file.size,
@@ -1444,8 +1453,12 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
 
         res.status(201).json({ url });
       } catch (err: any) {
-        logger.error("Upload to Drive failed", { error: err.message });
-        res.status(500).json({ message: "Lỗi tải ảnh lên Google Drive: " + err.message });
+        logger.error("Upload failed", { error: err.message });
+        // Clean up temp file on failure
+        if (req.file) {
+          try { fs.unlinkSync(req.file.path); } catch (e) {}
+        }
+        res.status(500).json({ message: "Lỗi tải ảnh: " + err.message });
       }
     },
   );
@@ -1506,13 +1519,21 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
         for (const file of files) {
           const filePath = file.path;
           const stream = fs.createReadStream(filePath);
-          const url = await uploadImageToDrive(stream, file.filename, file.mimetype);
-          urls.push(url);
-          
-          try { fs.unlinkSync(filePath); } catch (e) {}
+          try {
+            const url = await uploadImageToDrive(stream, file.filename, file.mimetype);
+            urls.push(url);
+            try { fs.unlinkSync(filePath); } catch (e) {}
+          } catch (driveErr: any) {
+            if (driveErr.message?.includes("not configured") || driveErr.message?.includes("not set")) {
+              urls.push(`/uploads/${file.filename}`);
+              logger.warn("Google Drive not configured, falling back to local storage", { filename: file.filename });
+            } else {
+              throw driveErr;
+            }
+          }
         }
 
-        logger.info(`${files.length} files uploaded to Drive`, {
+        logger.info(`${files.length} files uploaded successfully`, {
           userId: (req.user as any)?.id,
           count: files.length,
           filenames: files.map(f => f.filename),
@@ -1520,8 +1541,12 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
 
         res.status(201).json({ urls });
       } catch (err: any) {
-        logger.error("Multiple upload to Drive failed", { error: err.message });
-        res.status(500).json({ message: "Lỗi tải ảnh lên Google Drive: " + err.message });
+        logger.error("Multiple upload failed", { error: err.message });
+        // Clean up remaining temp files on failure
+        for (const file of files) {
+          try { fs.unlinkSync(file.path); } catch (e) {}
+        }
+        res.status(500).json({ message: "Lỗi tải ảnh: " + err.message });
       }
     },
   );

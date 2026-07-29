@@ -57,6 +57,7 @@ export function FileUploadField({
       // (multer batch can silently drop files)
       const newUrls: string[] = [];
       let failCount = 0;
+      let lastError = "";
 
       for (const file of fileArray) {
         try {
@@ -66,13 +67,14 @@ export function FileUploadField({
           } else if (res.urls && res.urls.length > 0) {
             newUrls.push(...res.urls);
           }
-        } catch {
+        } catch (err: any) {
           failCount++;
+          lastError = err?.message || "Lỗi không xác định";
         }
       }
 
       if (newUrls.length === 0) {
-        toast({ title: "Upload thất bại", description: "Không thể tải file nào lên.", variant: "destructive" });
+        toast({ title: "Upload thất bại", description: lastError || "Không thể tải file nào lên.", variant: "destructive" });
         return;
       }
 
@@ -84,7 +86,7 @@ export function FileUploadField({
       }
       
       if (failCount > 0) {
-        toast({ title: "Tải lên một phần", description: `${newUrls.length} ảnh thành công, ${failCount} ảnh thất bại.`, variant: "destructive" });
+        toast({ title: "Tải lên một phần", description: `${newUrls.length} ảnh thành công, ${failCount} ảnh thất bại. Lỗi: ${lastError}`, variant: "destructive" });
       } else {
         toast({ title: "Đã tải lên!", description: multiple ? `${newUrls.length} ảnh đã được thêm vào gallery.` : "File đã được tải lên." });
       }
