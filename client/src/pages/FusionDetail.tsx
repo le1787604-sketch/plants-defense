@@ -349,11 +349,11 @@ export default function FusionDetail() {
                     <div className="flex items-center gap-3 py-4 px-3 bg-black/40 rounded-2xl border border-white/10 min-w-fit">
                       {/* Ingredient 1 */}
                       <div className="flex flex-col items-center gap-2 shrink-0">
-                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 p-2 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
+                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
                           <img
                             src={parsedRecipe.ingredient1.imageUrl}
                             alt={parsedRecipe.ingredient1.name}
-                            className="w-full h-full object-contain filter drop-shadow-md"
+                            className="w-full h-full object-cover filter drop-shadow-md"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = "https://placehold.co/100x100/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient1.name.slice(0, 8));
                             }}
@@ -369,11 +369,11 @@ export default function FusionDetail() {
 
                       {/* Ingredient 2 */}
                       <div className="flex flex-col items-center gap-2 shrink-0">
-                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 p-2 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
+                        <div className="w-24 h-24 rounded-xl border-2 border-white/20 bg-card/70 shadow-lg flex items-center justify-center overflow-hidden hover:scale-105 hover:border-primary/50 transition-all duration-300">
                           <img
                             src={parsedRecipe.ingredient2.imageUrl}
                             alt={parsedRecipe.ingredient2.name}
-                            className="w-full h-full object-contain filter drop-shadow-md"
+                            className="w-full h-full object-cover filter drop-shadow-md"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = "https://placehold.co/100x100/1e293b/ffffff?text=" + encodeURIComponent(parsedRecipe.ingredient2.name.slice(0, 8));
                             }}
@@ -389,11 +389,11 @@ export default function FusionDetail() {
 
                       {/* Result */}
                       <div className="flex flex-col items-center gap-2 shrink-0">
-                        <div className="w-28 h-28 rounded-xl border-2 border-primary/70 bg-primary/10 p-2 shadow-[0_0_20px_hsl(var(--primary)/0.4)] flex items-center justify-center overflow-hidden hover:scale-105 transition-all duration-300">
+                        <div className="w-24 h-24 rounded-xl border-2 border-primary/70 bg-primary/10 shadow-[0_0_20px_hsl(var(--primary)/0.4)] flex items-center justify-center overflow-hidden hover:scale-105 transition-all duration-300">
                           <img
                             src={getImageUrl(selected.imageUrl)}
                             alt={selected.name}
-                            className="w-full h-full object-contain filter drop-shadow-lg"
+                            className="w-full h-full object-cover filter drop-shadow-lg"
                           />
                         </div>
                         <span className="text-xs font-bold text-center text-primary w-28 leading-tight line-clamp-2">
