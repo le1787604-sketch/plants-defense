@@ -78,22 +78,22 @@ declare module "http" {
 
 // ─── Middleware Pipeline (order matters!) ──────────────────────
 
-// 1. Compression — gzip/brotli for all responses (huge for 10k+ users)
-app.use(compression());
+// 1. Compression — gzip level 6, threshold 1KB (best balance speed vs size)
+app.use(compression({ level: 6, threshold: 1024 }));
 
 // 2. Security headers
 app.use(securityHeaders());
 
-// 3. Body parsers — reduced limits for security
+// 3. Body parsers — giảm limit xuống 10mb (50mb quá nhiều, dễ bị abuse)
 app.use(
   express.json({
-    limit: "50mb",
+    limit: "10mb",
     verify: (req, _res, buf) => {
       req.rawBody = buf;
     },
   }),
 );
-app.use(express.urlencoded({ extended: false, limit: "50mb" }));
+app.use(express.urlencoded({ extended: false, limit: "10mb" }));
 
 // 4. Cookie parser (needed for CSRF and signed cookies)
 app.use(cookieParser(process.env.SESSION_SECRET || "pvz_fusion_secret_change_me_in_production"));

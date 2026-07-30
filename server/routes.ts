@@ -1653,6 +1653,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     if (page && limit) {
       const cacheKey = `mods:list:p${page}:l${limit}`;
       const result = await cache.getOrSet(cacheKey, CacheTTL.STATIC, () => storage.getMods(page, limit));
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(result);
     }
 
@@ -1660,6 +1661,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
       const result = await storage.getMods();
       return result.data;
     });
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(data);
   });
 
@@ -1668,6 +1670,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     const cacheKey = CacheKeys.mod(id);
     const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getMod(id));
     if (!row) return res.status(404).json({ message: "Mod not found" });
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     // Force HTTPS on image URLs to prevent mixed content warnings
     res.json({ ...row, imageUrl: forceHttpsUrl(row.imageUrl) });
   });
@@ -1723,6 +1726,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     if (page && limit) {
       const cacheKey = `fusions:list:p${page}:l${limit}`;
       const result = await cache.getOrSet(cacheKey, CacheTTL.STATIC, () => storage.getFusions(page, limit));
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(result);
     }
 
@@ -1730,6 +1734,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
       const result = await storage.getFusions();
       return result.data;
     });
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(data);
   });
 
@@ -1738,6 +1743,7 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
     const cacheKey = CacheKeys.fusion(id);
     const row = await cache.getOrSet(cacheKey, CacheTTL.ITEM, () => storage.getFusion(id));
     if (!row) return res.status(404).json({ message: "Fusion not found" });
+    res.set("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
     // Force HTTPS on image URLs to prevent mixed content warnings
     res.json({ ...row, imageUrl: forceHttpsUrl(row.imageUrl) });
   });
