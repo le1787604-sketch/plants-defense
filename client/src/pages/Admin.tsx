@@ -72,7 +72,7 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-const modFormSchema = insertModSchema.extend({
+const modFormSchema = z.object({
   title: z.string().min(2, "Title is too short"),
   version: z.string().min(1, "Version is required"),
   description: z.string().min(10, "Description should be more detailed"),
@@ -84,7 +84,7 @@ const modFormSchema = insertModSchema.extend({
 
 type ModForm = z.infer<typeof modFormSchema>;
 
-const fusionFormSchema = insertFusionSchema.extend({
+const fusionFormSchema = z.object({
   name: z.string().min(2, "Name is too short"),
   type: z.enum(["Plant", "Zombie"]),
   recipe: z.string().min(3, "Recipe is required"),
@@ -99,7 +99,7 @@ const fusionFormSchema = insertFusionSchema.extend({
 
 type FusionForm = z.infer<typeof fusionFormSchema>;
 
-const videoFormSchema = insertVideoSchema.extend({
+const videoFormSchema = z.object({
   title: z.string().min(2, "Title is too short"),
   thumbnailUrl: z.string().min(1, "Thumbnail is required"),
   youtubeUrl: z.string().url("Must be a valid YouTube URL"),
