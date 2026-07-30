@@ -144,6 +144,9 @@ export async function registerRoutes(
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 
+  // Also serve /uploads/ (non-api path) as alias
+  app.use("/uploads", express.static(uploadDir, { maxAge: "30d" }));
+
   const uploadStorage = multer.diskStorage({
     destination: (_req: any, _file: any, cb: any) => {
       cb(null, uploadDir);
@@ -1435,13 +1438,13 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
           // Delete temp file from server if drive upload succeeded
           try { fs.unlinkSync(filePath); } catch (e) {}
         } catch (driveErr: any) {
-          if (driveErr.message?.includes("not configured") || driveErr.message?.includes("not set")) {
-            url = `/uploads/${req.file.filename}`;
-            logger.warn("Google Drive not configured, falling back to local storage", { filename: req.file.filename });
-          } else {
-            throw driveErr;
-          }
+          url = `/api/uploads/${req.file.filename}`;
+          logger.warn("Google Drive upload failed, falling back to local storage", { 
+            filename: req.file.filename,
+            error: driveErr.message 
+          });
         }
+
 
         logger.info("File uploaded successfully", {
           userId: (req.user as any)?.id,
@@ -1524,13 +1527,13 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
             urls.push(url);
             try { fs.unlinkSync(filePath); } catch (e) {}
           } catch (driveErr: any) {
-            if (driveErr.message?.includes("not configured") || driveErr.message?.includes("not set")) {
-              urls.push(`/uploads/${file.filename}`);
-              logger.warn("Google Drive not configured, falling back to local storage", { filename: file.filename });
-            } else {
-              throw driveErr;
-            }
+            urls.push(`/api/uploads/${file.filename}`);
+            logger.warn("Google Drive upload failed, falling back to local storage", { 
+              filename: file.filename,
+              error: driveErr.message 
+            });
           }
+
         }
 
         logger.info(`${files.length} files uploaded successfully`, {
