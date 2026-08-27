@@ -132,6 +132,20 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
+  // ─── Loader.io Verification Routes ─────────────────────────
+  app.get("/loaderio-d48268ec25273f7a00fc3a61633521a2.txt", (_req, res) => {
+    res.type("text/plain").send("loaderio-d48268ec25273f7a00fc3a61633521a2");
+  });
+  app.get("/loaderio-d48268ec25273f7a00fc3a61633521a2.html", (_req, res) => {
+    res.type("text/html").send("loaderio-d48268ec25273f7a00fc3a61633521a2");
+  });
+  app.get("/loaderio-d48268ec25273f7a00fc3a61633521a2/", (_req, res) => {
+    res.type("text/plain").send("loaderio-d48268ec25273f7a00fc3a61633521a2");
+  });
+  app.get("/loaderio-d48268ec25273f7a00fc3a61633521a2", (_req, res) => {
+    res.type("text/plain").send("loaderio-d48268ec25273f7a00fc3a61633521a2");
+  });
+
   // Static folder for uploaded assets with 30-day cache
   app.use(
     "/api/uploads",
@@ -1445,7 +1459,6 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
           });
         }
 
-
         logger.info("File uploaded successfully", {
           userId: (req.user as any)?.id,
           mimeType: req.file.mimetype,
@@ -1533,7 +1546,6 @@ Sitemap: https://${req.get("host")}/sitemap.xml`);
               error: driveErr.message 
             });
           }
-
         }
 
         logger.info(`${files.length} files uploaded successfully`, {
