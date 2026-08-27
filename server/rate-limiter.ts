@@ -123,7 +123,13 @@ export function createRateLimiter(options: RateLimiterOptions) {
   const message = options.message || "Too many requests, please try again later.";
 
   return async (req: Request, res: Response, next: NextFunction) => {
-    // Admin bypass via signed cookie
+    // 1. Loader.io & Bypass Headers (Cho phép test chịu tải vượt rào)
+    const userAgent = String(req.headers["user-agent"] || "");
+    const isLoaderIo = userAgent.toLowerCase().includes("loader.io") || userAgent.toLowerCase().includes("loaderio");
+    const hasBypassHeader = req.headers["x-bypass-limit"] === "true" || req.headers["x-load-test"] === "true";
+    if (isLoaderIo || hasBypassHeader) return next();
+
+    // 2. Admin bypass via signed cookie
     if (req.signedCookies?.admin_bypass === "true") return next();
     if (options.skip?.(req)) return next();
 
@@ -261,7 +267,7 @@ class BruteForceProtection {
         keysToDelete.push(key);
       }
     });
-    keysToDelete.forEach(key => this.attempts.delete(key));
+    keysToDelete.forEach(key => this.bucketsToDelete?.(key) || this.attempts.delete(key));
   }
 
   destroy() {
@@ -275,6 +281,13 @@ export const bruteForce = new BruteForceProtection();
 /** Global middleware to block ALL requests if IP is locked */
 export const ipLockMiddleware = (req: Request, res: Response, next: NextFunction) => {
   if (req.path === "/api/health" || req.path.startsWith("/vite-hmr")) return next();
+
+  // Bỏ qua lock nếu là Loader.io
+  const userAgent = String(req.headers["user-agent"] || "");
+  if (userAgent.toLowerCase().includes("loader.io") || userAgent.toLowerCase().includes("loaderio")) {
+    return next();
+  }
+
   const ip = getClientIp(req);
   const ipLock = bruteForce.isLocked(`ip:${ip}`);
   if (ipLock > 0) {
@@ -338,7 +351,6 @@ export const authLimiter = createRateLimiter({
   max: 10,
   message: "Too many login attempts from this IP, please try again after 15 minutes",
 });
-
 
 /** Write operations: 40 req/min/IP */
 export const writeLimiter = createRateLimiter({
